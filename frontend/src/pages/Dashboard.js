@@ -59,6 +59,7 @@ import {
 } from "../services/pushNotificationService";
 
 import "./ModulePremium.css";
+import "./DesktopModuleHeaders.css";
 
 const launcherIcons = {
   dashboard: LayoutDashboard, attendance: CalendarCheck2, sheet: ClipboardList,

@@ -61,7 +61,6 @@ const OrderTrackingTable = ({
               <th>Material</th>
               <th>Process</th>
               <th>Current Stage</th>
-              <th>Progress</th>
               <th>Est. Ready</th>
               <th>Est. Delivery</th>
               <th>Health</th>
@@ -82,19 +81,9 @@ const OrderTrackingTable = ({
                     tracking
                   );
 
-                const progress =
-                  Math.min(
-                    Math.max(
-                      Number(
-                        tracking.progressPercentage || 0
-                      ),
-                      0
-                    ),
-                    100
-                  );
-
                 return (
                   <tr
+                    className={`ot-health-row ${health.className}`}
                     key={tracking._id}
                     onClick={() =>
                       onOpen?.(
@@ -126,6 +115,7 @@ const OrderTrackingTable = ({
 
                           <small>
                             {tracking.trackingNumber}
+                            {tracking.millName ? ` · ${tracking.millName}` : ""}
                           </small>
                         </div>
                       </div>
@@ -182,25 +172,6 @@ const OrderTrackingTable = ({
                         {tracking.currentStatusLabel ||
                           statusMeta.label}
                       </span>
-                    </td>
-
-                    <td>
-                      <div className="ot-progress-cell">
-                        <div>
-                          <strong>
-                            {progress}%
-                          </strong>
-                        </div>
-
-                        <div className="ot-progress">
-                          <span
-                            style={{
-                              width:
-                                `${progress}%`,
-                            }}
-                          />
-                        </div>
-                      </div>
                     </td>
 
                     <td>
@@ -273,7 +244,7 @@ const OrderTrackingTable = ({
             return (
               <button
                 type="button"
-                className="ot-mobile-order"
+                className={`ot-mobile-order ot-health-row ${health.className}`}
                 key={tracking._id}
                 onClick={() =>
                   onOpen?.(

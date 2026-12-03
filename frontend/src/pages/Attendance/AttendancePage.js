@@ -165,6 +165,10 @@ export default function AttendancePage() {
     setLoading,
   ] = useState(true);
 
+  const [attendanceLoading, setAttendanceLoading] = useState(true);
+  const [attendanceLoadError, setAttendanceLoadError] = useState(false);
+  const refreshGeneration = React.useRef(0);
+
   const [
     actionLoading,
     setActionLoading,
@@ -367,8 +371,11 @@ export default function AttendancePage() {
   const refreshAll =
     useCallback(
       async () => {
+        const generation = ++refreshGeneration.current;
         try {
           setLoading(true);
+          setAttendanceLoading(true);
+          setAttendanceLoadError(false);
 
           const jobs = [
             getAttendanceList({
@@ -437,26 +444,16 @@ export default function AttendancePage() {
             })
           );
 
-          const results =
-            await Promise.allSettled(
-              jobs
-            );
-
-          const valueAt =
-            (index) =>
-              results[index]
-                ?.status ===
-              "fulfilled"
-                ? results[index]
-                    .value
-                : null;
-
-          /* ===============================================
-             ATTENDANCE LIST
-          =============================================== */
-
+          // Publish attendance as soon as its own requests finish. Unrelated
+          // timesheet, leave and WFH requests must not block today's view.
+          const attendanceJob = Promise.allSettled([
+            jobs[0], canManageUsers ? jobs[3] : Promise.resolve(null),
+          ]).then(earlyResults => {
+            if (generation !== refreshGeneration.current) return;
+            setAttendanceLoadError(earlyResults[0]?.status === "rejected");
+            const earlyValueAt = index => earlyResults[index]?.status === "fulfilled" ? earlyResults[index].value : null;
           const listResponse =
-            valueAt(0);
+            earlyValueAt(0);
 
           const attendanceData =
             listResponse
@@ -467,7 +464,7 @@ export default function AttendancePage() {
             [];
 
           // A stale/historical attendance row must never reintroduce an inactive employee.
-          const rosterResponse = canManageUsers ? valueAt(3) : null;
+          const rosterResponse = canManageUsers ? earlyValueAt(1) : null;
           const roster = rosterResponse?.data?.salesPersons || rosterResponse?.data || rosterResponse?.salesPersons || [];
           const inactiveRoster = Array.isArray(roster) ? roster.filter(employee => employee.status === "inactive") : [];
           const inactiveIds = new Set(inactiveRoster.map(employee => String(employee._id || employee.id)));
@@ -483,18 +480,27 @@ export default function AttendancePage() {
             activeAttendanceData
           );
 
+            setAttendanceLoading(false);
+          });
+          const todayJob = jobs[1].then(response => {
+            if (generation === refreshGeneration.current) setTodayAttendance(response?.data || response || null);
+          }, () => {});
+          const results = await Promise.allSettled(jobs);
+          await Promise.all([attendanceJob, todayJob]);
+          if (generation !== refreshGeneration.current) return;
+
+          const valueAt =
+            (index) =>
+              results[index]
+                ?.status ===
+              "fulfilled"
+                ? results[index]
+                    .value
+                : null;
+
           /* ===============================================
-             TODAY ATTENDANCE
+             ATTENDANCE LIST
           =============================================== */
-
-          const todayResponse =
-            valueAt(1);
-
-          setTodayAttendance(
-            todayResponse?.data ||
-            todayResponse ||
-            null
-          );
 
           /* ===============================================
              TIMESHEETS
@@ -633,7 +639,10 @@ export default function AttendancePage() {
             error
           );
         } finally {
-          setLoading(false);
+          if (generation === refreshGeneration.current) {
+            setLoading(false);
+            setAttendanceLoading(false);
+          }
         }
       },
       [
@@ -3278,13 +3287,17 @@ const handleCheckIn =
 
                 <b>
                   {
-                    todayTeam.length
+                    attendanceLoading ? "…" : todayTeam.length
                   }{" "}
                   records
                 </b>
               </div>
 
-              {todayTeam.length ===
+              {attendanceLoading ? (
+                <div className="att-pwa-empty" role="status">Loading today’s attendance…</div>
+              ) : attendanceLoadError ? (
+                <div className="att-pwa-empty" role="alert">Attendance could not be loaded. Please tap Refresh to retry.</div>
+              ) : todayTeam.length ===
               0 ? (
                 <div className="att-pwa-empty">
                   No attendance records
@@ -3763,7 +3776,7 @@ const handleCheckIn =
               TODAY ADMIN OVERVIEW
           ================================================= */}
 
-          {!loading &&
+          {!attendanceLoading &&
           canManageUsers ? (
             <AttendanceAdminOverview
               records={

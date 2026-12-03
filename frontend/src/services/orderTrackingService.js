@@ -298,11 +298,11 @@ export const syncSalesOrder = async (salesOrderId) => {
    await syncApprovedSalesOrders();
 ========================================================= */
 
-export const syncApprovedSalesOrders = async () => {
+export const syncApprovedSalesOrders = async (cursor) => {
   try {
     const response = await axios.post(
       `${API_URL}/sync`,
-      {},
+      { cursor },
       {
         headers: authHeaders(),
       }
@@ -606,5 +606,13 @@ export const updateOrderTrackingTransporter = async (
         "Failed to update transporter details"
       )
     );
+  }
+};
+export const reverseTrackingMilestone = async (trackingId, milestoneId) => {
+  try {
+    const response = await axios.patch(`${API_URL}/${trackingId}/milestones/${milestoneId}/reverse`, {}, { headers: authHeaders() });
+    return response.data;
+  } catch (error) {
+    throw new Error(getErrorMessage(error, "Unable to reverse completion"));
   }
 };

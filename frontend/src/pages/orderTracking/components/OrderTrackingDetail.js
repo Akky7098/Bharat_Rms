@@ -1,4 +1,6 @@
-import React from "react";
+import React, { useState } from "react";
+import { saveReport } from "../../../services/reportExportService";
+import { buildTrackingDetailReport } from "../orderTrackingDetailReport";
 
 import {
   ArrowLeft,
@@ -54,6 +56,21 @@ const OrderTrackingDetail = ({
   onRefresh,
   onUpdated,
 }) => {
+  const [downloadingPdf, setDownloadingPdf] = useState(false);
+  const [downloadError, setDownloadError] = useState("");
+  const downloadPdf = async () => {
+    if (!tracking || downloadingPdf) return;
+    setDownloadingPdf(true);
+    setDownloadError("");
+    try {
+      await saveReport(buildTrackingDetailReport(tracking), "pdf");
+    } catch (error) {
+      setDownloadError(error.message || "Unable to download PDF. Please try again.");
+    } finally {
+      setDownloadingPdf(false);
+    }
+  };
+
   if (loading || !tracking) {
     return (
       <div className="ot-detail-loading">
@@ -102,6 +119,7 @@ const OrderTrackingDetail = ({
           All Orders
         </button>
 
+        <div className="ot-detail-nav-actions">
         <button
           type="button"
           className="ot-btn ot-btn--secondary"
@@ -118,7 +136,9 @@ const OrderTrackingDetail = ({
           />
           Refresh
         </button>
+        </div>
       </header>
+      {downloadError && <div className="ot-alert ot-alert--error" role="alert">{downloadError}</div>}
 
       <section className="ot-detail-hero">
         <div className="ot-detail-hero__main">
@@ -345,6 +365,8 @@ const OrderTrackingDetail = ({
 
         <aside className="ot-detail-side">
           <OrderTrackingMetaCard
+            onDownloadPdf={downloadPdf}
+            downloadingPdf={downloadingPdf}
             tracking={tracking}
           />
 

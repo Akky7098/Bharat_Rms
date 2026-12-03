@@ -2,6 +2,8 @@ import React from "react";
 
 import {
   Factory,
+  FileDown,
+  Loader2,
   MapPin,
   Package,
   UserRound,
@@ -39,6 +41,8 @@ const MetaRow = ({
 
 const OrderTrackingMetaCard = ({
   tracking,
+  onDownloadPdf,
+  downloadingPdf = false,
 }) => (
   <section className="ot-side-card">
     <div className="ot-side-card__head">
@@ -51,6 +55,10 @@ const OrderTrackingMetaCard = ({
           Order Details
         </h3>
       </div>
+      <button type="button" className="ot-btn ot-summary-pdf" onClick={onDownloadPdf} disabled={downloadingPdf} aria-label="Download order tracking PDF">
+        {downloadingPdf ? <Loader2 size={16} className="ot-spin" /> : <FileDown size={16} />}
+        {downloadingPdf ? "Preparing…" : "PDF"}
+      </button>
     </div>
 
     <div className="ot-side-card__body">

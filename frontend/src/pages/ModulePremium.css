@@ -163,3 +163,12 @@
   .dashboard.module-premium .ios-dispatch-actions { display: flex !important; flex-direction: row !important; flex-wrap: wrap !important; gap: 7px !important; width: 100% !important; }
   .dashboard.module-premium .ios-dispatch-actions > button { flex: 1 1 130px !important; width: auto !important; }
 }
+/* Titles and filter labels use explicit contrast on the tonal header. */
+.dashboard.module-premium .moa-unified-header .moa-app-title strong { color: #fff !important; }
+.dashboard.module-premium .moa-unified-header :is(.moa-app-title > span, .moa-app-title > small, label > span, .moa-unified-period > span) { color: #e5eaf2 !important; }
+.dashboard.module-premium .moa-unified-header :is(input, select) { background: #fff !important; color: #253441 !important; }
+.dashboard.module-premium .moa-unified-period { color: #e5eaf2 !important; }
+@media (min-width: 901px) {
+ .dashboard.module-premium :is(.ot-detail-nav, .ot-page-head) { border-radius: 18px; padding: 14px 18px; }
+ .dashboard.module-premium :is(.dispatch-doc-link, .dispatch-edit-btn, .dispatch-commitment-btn, .dispatch-delete-btn) { display: inline-flex; align-items: center; justify-content: center; min-height: 36px; padding: 7px 14px; border-radius: 11px; background: var(--module-accent); color: #fff; }
+}

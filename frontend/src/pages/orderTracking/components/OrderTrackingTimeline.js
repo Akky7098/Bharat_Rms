@@ -1,3 +1,4 @@
+import ReverseCompletionDialog from "./ReverseCompletionDialog";
 import React, {
   useMemo,
   useState,
@@ -9,11 +10,13 @@ import {
   CheckCircle2,
   Clock3,
   Pencil,
+  RotateCcw,
   UserRound,
 } from "lucide-react";
 
 import {
   markMilestoneDoneNow,
+  reverseTrackingMilestone,
 } from "../../../services/orderTrackingService";
 
 import EditEstimatedDateModal from "./EditEstimatedDateModal";
@@ -67,6 +70,22 @@ const OrderTrackingTimeline = ({
     error,
     setError,
   ] = useState("");
+
+  const [reverseModal, setReverseModal] = useState(null);
+  const reverseCompletion = async () => {
+    if (!reverseModal || updatingId) return;
+    setUpdatingId(reverseModal._id);
+    setError("");
+    try {
+      await reverseTrackingMilestone(tracking._id, reverseModal._id);
+      setReverseModal(null);
+      await onUpdated?.();
+    } catch (err) {
+      setError(err.message || "Unable to reverse completion");
+    } finally {
+      setUpdatingId("");
+    }
+  };
 
   /* =======================================================
      SORT MILESTONES
@@ -672,6 +691,14 @@ const OrderTrackingTimeline = ({
                           Planning NEVER gets this button.
                       =================================== */}
 
+                      {milestone.status === "completed" && !isPlanning &&
+                        !["cancelled", "on_hold"].includes(tracking.currentStatus) && !tracking.isOnHold &&
+                        !milestones.slice(index + 1).some(stage => isMilestoneCompleted(stage)) ? (
+                        <button type="button" className="ot-reverse-completion-btn" disabled={Boolean(updatingId)} onClick={() => { setError(""); setReverseModal(milestone); }}>
+                          <RotateCcw size={16} /> Reverse completion
+                        </button>
+                      ) : null}
+
                       {canMarkDone ? (
                         <button
                           type="button"
@@ -968,6 +995,8 @@ const OrderTrackingTimeline = ({
       {/* ===================================================
           REVISE DATE MODAL
       =================================================== */}
+
+      {reverseModal && <ReverseCompletionDialog milestone={reverseModal} busy={Boolean(updatingId)} error={error} onCancel={() => setReverseModal(null)} onConfirm={reverseCompletion} />}
 
       <EditEstimatedDateModal
         open={

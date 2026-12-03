@@ -1,3 +1,7 @@
+import OrderTrackingStatusFilter from "./components/OrderTrackingStatusFilter";
+import ModuleDownload, { useModuleReport } from "../../components/ModuleDownload";
+import { fetchAllReportRows } from "../../services/reportExportService";
+import { formatDate, formatOrderDate, formatMaterial, getOrderHealth } from "./orderTrackingUtils";
 import MobilePageSearch from "../../components/MobilePageSearch";
 import React, {
   useCallback,
@@ -25,7 +29,7 @@ import {
 import OrderTrackingTable from "./components/OrderTrackingTable";
 import OrderTrackingDetail from "./components/OrderTrackingDetail";
 
-import "./orderTrackingPage.css";
+import "./OrderTrackingPage.css";
 
 const PAGE_SIZE = 25;
 
@@ -232,6 +236,29 @@ const OrderTrackingPage = ({
     setProcessType,
   ] = useState("");
 
+  const [mill, setMill] = useState("");
+  const [mills, setMills] = useState([]);
+  const [fromDate, setFromDate] = useState("");
+  const [toDate, setToDate] = useState("");
+  const [syncMessage, setSyncMessage] = useState("");
+
+  useModuleReport(async () => {
+    const filters = { search: search.trim(), status, orderType, processType, mill, fromDate, toDate };
+    const rows = await fetchAllReportRows(getOrderTrackingList, filters);
+    const healthCounts = rows.reduce((counts, row) => {
+      const label = getOrderHealth(row).label;
+      counts[label] = (counts[label] || 0) + 1;
+      return counts;
+    }, {});
+    return {
+      title: "Order Tracking",
+      filters: Object.entries(filters).filter(([, value]) => value).map(([key, value]) => `${key}: ${value}`).join(" · ") || "All orders",
+      summary: Object.entries(healthCounts),
+      columns: ["Customer", "Order / Approval date", "Tracking no.", "PO", "SO", "Mill", "Sales person", "Material", "Current stage", "Est. ready", "Est. delivery", "Health"],
+      rows: rows.map(row => [row.companyName || "", formatOrderDate(row), row.trackingNumber || "", row.poNumber || "", row.salesOrderNo || "", row.millName || "", row.salesPersonName || "", formatMaterial(row.material), row.currentStatusLabel || row.currentStatus, formatDate(row.estimatedReadyDate), formatDate(row.estimatedDeliveryDate), getOrderHealth(row).label]),
+    };
+  });
+
   /* =======================================================
      LOADING / ERROR
   ======================================================= */
@@ -296,6 +323,7 @@ const OrderTrackingPage = ({
 
           const response =
             await getOrderTrackingList({
+              mill, fromDate, toDate,
               page:
                 finalPage,
 
@@ -327,6 +355,7 @@ const OrderTrackingPage = ({
           setTrackings(
             normalized.items
           );
+          setMills(response?.data?.mills || []);
 
           setPagination(
             normalized.pagination
@@ -349,7 +378,7 @@ const OrderTrackingPage = ({
         search,
         status,
         orderType,
-        processType,
+        processType, mill, fromDate, toDate,
       ]
     );
 
@@ -509,16 +538,10 @@ const OrderTrackingPage = ({
      Changing filter always starts from Page 1.
   ======================================================= */
 
-  const handleStatusChange =
-    (
-      event
-    ) => {
-      setStatus(
-        event.target.value
-      );
-
-      setPage(1);
-    };
+  const handleStatusChange = (value) => {
+    setStatus(value);
+    setPage(1);
+  };
 
   /* =======================================================
      ORDER TYPE FILTER
@@ -669,15 +692,19 @@ const OrderTrackingPage = ({
 
         setError("");
 
-        await syncApprovedSalesOrders();
+        let cursor;
+        let processed = 0;
+        let failed = 0;
+        do {
+          const response = await syncApprovedSalesOrders(cursor);
+          const batch = response.data || {};
+          processed += (batch.syncedCount || 0) + (batch.alreadySyncedCount || 0) + (batch.failedCount || 0);
+          failed += batch.failedCount || 0;
+          setSyncMessage(`Syncing: ${processed} orders checked…`);
+          cursor = batch.nextCursor;
+        } while (cursor);
+        setSyncMessage(`Sync complete: ${processed} orders checked${failed ? `; ${failed} could not sync` : ""}.`);
 
-        await fetchList({
-          requestPage:
-            page,
-
-          silent:
-            true,
-        });
       } catch (err) {
         setError(
           err?.response
@@ -687,6 +714,7 @@ const OrderTrackingPage = ({
           "Failed to sync order tracking"
         );
       } finally {
+        await fetchList({ requestPage: page, silent: true });
         setRefreshing(
           false
         );
@@ -962,6 +990,8 @@ const OrderTrackingPage = ({
           ORDER LIST
       =================================================== */}
 
+      <ModuleDownload />
+      {syncMessage && <div className="ot-sync-message" role="status">{syncMessage}</div>}
       <section className="ot-list-card">
 
         <div className="ot-list-toolbar">
@@ -1005,7 +1035,7 @@ const OrderTrackingPage = ({
               onChange={
                 handleSearchChange
               }
-              placeholder="Search customer, PO, SO, material..."
+              placeholder="Search customer, PO, SO, tracking, mill, sales person…"
             />
 
           </div>
@@ -1017,6 +1047,13 @@ const OrderTrackingPage = ({
         ================================================= */}
 
         <div className="ot-filters">
+          <select aria-label="Mill" value={mill} onChange={event => { setMill(event.target.value); setPage(1); }}>
+            <option value="">All mills</option>
+            {mills.map(value => <option key={value} value={value}>{value}</option>)}
+          </select>
+          <label className="ot-date-filter">From (order / approval)<input type="date" value={fromDate} max={toDate || undefined} onChange={event => { setFromDate(event.target.value); setPage(1); }} /></label>
+          <label className="ot-date-filter">To<input type="date" value={toDate} min={fromDate || undefined} onChange={event => { setToDate(event.target.value); setPage(1); }} /></label>
+          <button type="button" className="ot-btn ot-btn--secondary" onClick={() => { setMill(""); setFromDate(""); setToDate(""); setStatus(""); setOrderType(""); setProcessType(""); setSearch(""); setPage(1); }}>Clear filters</button>
 
           <div className="ot-filter-label">
 
@@ -1030,103 +1067,7 @@ const OrderTrackingPage = ({
 
           {/* STATUS */}
 
-          <select
-            value={
-              status
-            }
-            onChange={
-              handleStatusChange
-            }
-          >
-            <option value="">
-              All Statuses
-            </option>
-
-            <option value="planning">
-              Planning
-            </option>
-
-            <option value="under_casting">
-              Under Casting
-            </option>
-
-            <option value="rolling_planning">
-              Rolling Planning
-            </option>
-
-            <option value="rolling">
-              Rolling
-            </option>
-
-            <option value="forging_planning">
-              Forging Planning
-            </option>
-
-            <option value="forging">
-              Forging
-            </option>
-
-            <option value="pit_cooling">
-              Pit Cooling
-            </option>
-
-            <option value="inspection">
-              Inspection
-            </option>
-
-            <option value="annealing">
-              Annealing
-            </option>
-
-            <option value="normalizing">
-              Normalizing
-            </option>
-
-            <option value="quenching">
-              Quenching
-            </option>
-
-            <option value="tempering">
-              Tempering
-            </option>
-
-            <option value="end_cutting_mill_inspection">
-              Mill Inspection
-            </option>
-
-            <option value="bharat_inspection">
-              Bharat Inspection
-            </option>
-
-            <option value="cutting">
-              Cutting
-            </option>
-
-            <option value="machining">
-              Machining
-            </option>
-
-            <option value="ready_for_dispatch">
-              Ready for Dispatch
-            </option>
-
-            <option value="loading">
-              Loading
-            </option>
-
-            <option value="shipped">
-              Shipped
-            </option>
-
-            <option value="out_for_delivery">
-              Out for Delivery
-            </option>
-
-            <option value="delivered">
-              Delivered
-            </option>
-
-          </select>
+          <OrderTrackingStatusFilter value={status} onChange={handleStatusChange} />
 
           {/* ORDER TYPE */}
 

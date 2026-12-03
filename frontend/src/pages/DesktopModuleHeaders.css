@@ -1,0 +1,74 @@
+/* Desktop module chrome. Keep the mobile layouts and workflow controls intact. */
+@media (min-width: 901px) {
+  .dashboard .desktop-global-header {
+    height: 60px;
+    min-height: 60px;
+    padding: 0 20px;
+    box-shadow: none;
+  }
+  .dashboard .dashboard-main-area > .main { padding: 0 20px 24px; }
+
+  /* Remove stacked page gutters between the global bar and module toolbar. */
+  .dashboard .main :is(.dispatch-container, .enquiry-container, .timesheet-container, .receivable-page, .cold-container, .document-page, .mtc-page, .support-page, .it-support-page, .management-order-analysis, .pdfgen-page, .ot-page, .dashboard-home, .sales-order-container) {
+    padding-top: 0 !important;
+    padding-left: 0 !important;
+    padding-right: 0 !important;
+    margin-top: 0 !important;
+  }
+  .dashboard .main :is(.dispatch-desktop-page, .mtc-desktop-page, .support-desktop-page, .desktop-cold-page) { padding-top: 0 !important; }
+  .dashboard .main .ot-detail { max-width: none; }
+
+  .dashboard .main :is(.enquiry-header, .dispatch-header, .timesheet-header, .receivable-header, .cold-header, .doc-header, .mtc-header, .support-hero, .it-support-header, .pdfgen-header, .moa-unified-header, .dashboard-topbar, .ot-page-head, .ot-detail-nav, .sales-order-header) {
+    --desktop-header-accent: var(--module-accent, #21636b);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 10px 18px;
+    width: calc(100% + 40px);
+    max-width: none;
+    min-height: 72px;
+    height: auto;
+    margin: 0 -20px 18px !important;
+    padding: 14px 20px !important;
+    border: 0 !important;
+    border-bottom: 1px solid #ffffff22 !important;
+    border-radius: 0 0 16px 16px !important;
+    color: #fff !important;
+    background: radial-gradient(ellipse at 105% -30%, #ffffff14 0 33%, transparent 33.2%), linear-gradient(120deg, #15293b, color-mix(in srgb, var(--desktop-header-accent) 70%, #1c3041)) !important;
+    box-shadow: 0 5px 14px #15293b0a !important;
+  }
+  .dashboard .main :is(.enquiry-header, .dispatch-header, .timesheet-header, .receivable-header, .cold-header, .doc-header, .mtc-header, .support-hero, .it-support-header, .pdfgen-header, .moa-unified-header, .dashboard-topbar, .ot-page-head, .sales-order-header) :is(h1, h2) {
+    color: #fff !important;
+    font-size: 23px !important;
+    font-weight: 650;
+    line-height: 1.25;
+    letter-spacing: -.5px;
+    margin: 0 !important;
+  }
+  .dashboard .main :is(.enquiry-header, .dispatch-header, .timesheet-header, .receivable-header, .cold-header, .doc-header, .mtc-header, .support-hero, .it-support-header, .pdfgen-header, .moa-unified-header, .dashboard-topbar, .ot-page-head, .sales-order-header) :is(p, small, .support-kicker, .ot-eyebrow) {
+    color: #d7e3ed !important;
+    font-size: 12px !important;
+    line-height: 1.45;
+    margin: 4px 0 0 !important;
+  }
+  .dashboard .main .ot-detail-nav { min-height: 62px; }
+  .dashboard .main :is(.ot-detail-nav, .ot-page-head) :is(.ot-back, .ot-btn) {
+    display: inline-flex;
+    gap: 8px;
+    padding: 9px 14px !important;
+    min-height: 36px;
+    border: 1px solid #ffffff30 !important;
+    border-radius: 10px !important;
+    background: #ffffff12 !important;
+    color: #fff !important;
+    font-size: 12px !important;
+    font-weight: 600;
+  }
+  .dashboard .main .ot-detail-hero h1 { font-size: clamp(24px, 2.2vw, 34px); line-height: 1.2; }
+  .dashboard .main .ot-detail-hero { padding: 20px; }
+  .dashboard .main .moa-unified-header { gap: 12px 20px; }
+  .dashboard .main .moa-app-title strong { font-size: 23px; }
+  .dashboard .main .moa-unified-header :is(input, select) { min-height: 38px; }
+  .dashboard .main .it-support-header-content { flex: 1; min-width: 200px; }
+}
