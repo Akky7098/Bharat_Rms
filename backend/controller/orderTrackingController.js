@@ -216,6 +216,8 @@ const syncApprovedSalesOrders =
         await orderTrackingService.syncApprovedSalesOrders({
           user:
             req.user,
+          cursor: req.body?.cursor,
+          batchSize: 10,
         });
 
       return res.status(200).json({
@@ -473,6 +475,15 @@ const updateTransporter =
    EXPORTS
 ========================================================= */
 
+const reverseMilestone = async (req, res) => {
+  try {
+    const data = await orderTrackingService.reverseMilestone({ trackingId: req.params.id, milestoneId: req.params.milestoneId, user: req.user });
+    return res.json({ success: true, message: "Completion reversed. Stage reopened.", data });
+  } catch (error) {
+    return res.status(400).json({ success: false, message: error.message || "Unable to reverse completion" });
+  }
+};
+
 module.exports = {
   /* SYNC */
   syncSalesOrder,
@@ -486,6 +497,7 @@ module.exports = {
 
   /* UPDATE */
   completeMilestone,
+  reverseMilestone,
   updateEstimatedDate,
   updateTransporter,
 };

@@ -109,6 +109,12 @@ router.get(
 ========================================================= */
 
 router.patch(
+  "/:id/milestones/:milestoneId/reverse",
+  authMiddleware,
+  orderTrackingController.reverseMilestone
+);
+
+router.patch(
   "/:id/milestones/:milestoneId/complete",
   authMiddleware,
   orderTrackingController.completeMilestone

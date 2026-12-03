@@ -780,6 +780,8 @@ app.use(
   baileysStatusRoutes
 );
 
+app.use("/api/report-export", require("./routes/reportExportRoutes"));
+
 app.use(
   "/api/order-tracking",
   orderTrackingRoutes

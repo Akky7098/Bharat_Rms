@@ -2174,9 +2174,14 @@ const syncSalesOrder =
 const syncApprovedSalesOrders =
   async ({
     user,
+    cursor,
+    batchSize,
   }) => {
+    const batchLimit = batchSize ? Math.min(Math.max(Number(batchSize) || 10, 1), 20) : 0;
+    if (cursor && !mongoose.Types.ObjectId.isValid(cursor)) throw new Error("Invalid sync cursor");
     const approvedSalesOrders =
       await SalesOrder.find({
+        ...(cursor ? { _id: { $gt: cursor } } : {}),
         approvalStatus:
           "approved",
 
@@ -2189,10 +2194,8 @@ const syncApprovedSalesOrders =
             false,
         },
       })
-        .sort({
-          updatedAt:
-            -1,
-        });
+        .sort(batchLimit ? { _id: 1 } : { updatedAt: -1 })
+        .limit(batchLimit);
 
     const result = {
       totalApproved:
@@ -2439,6 +2442,8 @@ const syncApprovedSalesOrders =
 
     return {
       ...result,
+      nextCursor: batchLimit && approvedSalesOrders.length === batchLimit
+        ? String(approvedSalesOrders[approvedSalesOrders.length - 1]._id) : null,
 
       syncedCount:
         result.synced.length,
@@ -2470,6 +2475,9 @@ const getAllOrderTrackings =
       processType,
       supplyCondition,
       search,
+      mill,
+      fromDate,
+      toDate,
     } = queryParams;
 
     const filter = {
@@ -2477,9 +2485,36 @@ const getAllOrderTrackings =
         true,
     };
 
+    const clauses = [];
+    if (mill) {
+      const millOrders = await SalesOrder.find({
+        $or: [
+          { steelMill: String(mill) },
+          { steelMill: "Others", otherSteelMill: String(mill) },
+        ],
+      }).select("_id").lean();
+      filter.salesOrderId = { $in: millOrders.map(order => order._id) };
+    }
+    if (fromDate || toDate) {
+      const range = {};
+      for (const [value, key, time] of [[fromDate, "$gte", "00:00:00.000"], [toDate, "$lte", "23:59:59.999"]]) {
+        if (!value) continue;
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(String(value))) throw new Error("Use YYYY-MM-DD for dates");
+        const date = new Date(`${value}T${time}+05:30`);
+        if (!Number.isFinite(date.getTime())) throw new Error("Invalid date filter");
+        range[key] = date;
+      }
+      if (range.$gte && range.$lte && range.$gte > range.$lte) throw new Error("From date must be before To date");
+      clauses.push({ $or: [{ approvedAt: range }, { approvedAt: null, createdAt: range }] });
+    }
+
     if (status) {
-      filter.currentStatus =
-        status;
+      const statuses = [...new Set((Array.isArray(status) ? status : String(status).split(","))
+        .map(value => String(value).trim()).filter(Boolean))];
+      if (statuses.length > 30 || statuses.some(value => !/^[a-z_]+$/.test(value))) {
+        throw new Error("Invalid status filter");
+      }
+      if (statuses.length) filter.currentStatus = { $in: statuses };
     }
 
     if (orderType) {
@@ -2497,67 +2532,20 @@ const getAllOrderTrackings =
         supplyCondition;
     }
 
-    if (
-      search &&
-      String(search).trim()
-    ) {
-      const regex =
-        new RegExp(
-          escapeRegex(
-            String(
-              search
-            ).trim()
-          ),
-          "i"
-        );
-
-      filter.$or = [
-        {
-          trackingNumber:
-            regex,
-        },
-
-        {
-          salesOrderNo:
-            regex,
-        },
-
-        {
-          poNumber:
-            regex,
-        },
-
-        {
-          companyName:
-            regex,
-        },
-
-        {
-          processType:
-            regex,
-        },
-
-        {
-          supplyCondition:
-            regex,
-        },
-
-        {
-          "material.grade":
-            regex,
-        },
-
-        {
-          "material.size":
-            regex,
-        },
-
-        {
-          "material.description":
-            regex,
-        },
-      ];
+    if (search && String(search).trim()) {
+      // Match each word across searchable fields, treating user input as text.
+      const tokens = String(search).trim().split(/\s+/).slice(0, 12);
+      const fields = ["trackingNumber", "salesOrderNo", "poNumber", "companyName", "processType", "supplyCondition", "currentStatusLabel", "material.grade", "material.size", "material.description", "contactPersonName", "contactPersonNumber", "contactPersonEmail", "companyAddress", "transporter.transporterName"];
+      for (const token of tokens) {
+        const regex = new RegExp(escapeRegex(token), "i");
+        const relatedOrders = await SalesOrder.find({ $or: [
+          { salesPersonName: regex }, { steelMill: regex }, { otherSteelMill: regex },
+        ] }).select("_id").lean();
+        clauses.push({ $or: [...fields.map(field => ({ [field]: regex })),
+          { salesOrderId: { $in: relatedOrders.map(order => order._id) } }] });
+      }
     }
+    if (clauses.length) filter.$and = clauses;
 
     const currentPage =
       Math.max(
@@ -2624,8 +2612,21 @@ const getAllOrderTrackings =
         filter
       ),
   ]);
+    const [salesOrders, millValues, otherMillValues] = await Promise.all([
+      SalesOrder.find({ _id: { $in: items.map(item => item.salesOrderId) } })
+        .select("steelMill otherSteelMill salesPersonName").lean(),
+      SalesOrder.distinct("steelMill", { isActive: { $ne: false }, approvalStatus: "approved" }),
+      SalesOrder.distinct("otherSteelMill", { isActive: { $ne: false }, approvalStatus: "approved", steelMill: "Others" }),
+    ]);
+    const salesMap = new Map(salesOrders.map(order => [String(order._id), order]));
+    for (const item of items) {
+      const order = salesMap.get(String(item.salesOrderId));
+      item.millName = order?.steelMill === "Others" ? order.otherSteelMill : order?.steelMill || "";
+      item.salesPersonName = order?.salesPersonName || "";
+    }
     return {
       items,
+      mills: [...new Set([...millValues.filter(value => value !== "Others"), ...otherMillValues].filter(Boolean))].sort(),
 
       pagination: {
         page:
@@ -3268,6 +3269,70 @@ const completeMilestone =
     return tracking;
   };
 
+/* Reverse the latest manual completion, preserving the audit history. */
+const reverseMilestone = async ({ trackingId, milestoneId, user }) => {
+  if (!mongoose.Types.ObjectId.isValid(trackingId) || !mongoose.Types.ObjectId.isValid(milestoneId)) {
+    throw new Error("Invalid tracking or milestone ID");
+  }
+  const tracking = await OrderTracking.findOne({ _id: trackingId, isActive: true });
+  if (!tracking) throw new Error("Order tracking not found");
+  if (["cancelled", "on_hold"].includes(tracking.currentStatus) || tracking.isOnHold) throw new Error("Resume the order before reversing a completion");
+  const milestone = tracking.milestones.id(milestoneId);
+  if (!milestone || milestone.status !== "completed" || !milestone.actualDate) throw new Error("Only a completed stage can be reversed");
+  if (milestone.code === "planning") throw new Error("Planning is controlled by Sales Order approval and cannot be reversed here");
+  const future = tracking.milestones.filter(item => Number(item.sequence) > Number(milestone.sequence));
+  if (future.some(item => item.status === "completed" || item.status === "skipped" || item.actualDate)) {
+    throw new Error("Reverse the most recently completed stage first");
+  }
+  const history = tracking.activityHistory || [];
+  const completion = [...history].reverse().find(item => item.type === "milestone_completed" && item.status === milestone.code &&
+    new Date(item.newValue?.actualDate).getTime() === new Date(milestone.actualDate).getTime());
+  // A later manual plan revision must not be silently overwritten by an undo.
+  const completionIndex = completion ? history.indexOf(completion) : -1;
+  if (completionIndex >= 0 && history.slice(completionIndex + 1).some(item => item.type === "estimated_date_changed")) {
+    throw new Error("Plan dates were revised after this completion. Review those changes before reversing it");
+  }
+  const snapshot = createUserSnapshot(user);
+  const previousValue = { actualDate: milestone.actualDate, completedBy: milestone.completedBy, comment: milestone.comment, currentStatus: tracking.currentStatus };
+  const shiftDays = Number(completion?.newValue?.shiftDays || 0);
+  if (!completion && future.length) throw new Error("Completion history is unavailable; this older record needs a manual review before reversing");
+  for (const item of future) {
+    if (shiftDays && item.estimatedDate) item.estimatedDate = shiftDateByDays(item.estimatedDate, -shiftDays);
+    item.status = "pending";
+    item.isCurrent = false;
+    item.updatedAt = new Date();
+  }
+  milestone.actualDate = null;
+  milestone.completedBy = null;
+  milestone.comment = "";
+  milestone.status = "in_progress";
+  milestone.isCurrent = true;
+  milestone.updatedAt = new Date();
+  tracking.currentStatus = milestone.code;
+  tracking.currentStatusLabel = milestone.label;
+  tracking.currentMilestoneId = milestone._id;
+  tracking.progressPercentage = Math.round(tracking.milestones.filter(item => ["completed", "skipped"].includes(item.status)).length / tracking.milestones.length * 100);
+  syncActualSummaryDate(tracking, milestone);
+  syncEstimatedSummaryDates(tracking);
+  const fields = ["milestones", "currentStatus", "currentStatusLabel", "currentMilestoneId", "progressPercentage", "actualReadyDate", "actualLoadingDate", "actualShipDate", "actualDeliveryDate", "estimatedReadyDate", "estimatedLoadingDate", "estimatedShipDate", "estimatedDeliveryDate"];
+  const changes = Object.fromEntries(fields.map(field => [field, tracking[field]]));
+  changes.lastUpdatedBy = snapshot;
+  const saved = await OrderTracking.findOneAndUpdate({
+    _id: tracking._id, isActive: true, updatedAt: tracking.updatedAt,
+    __v: tracking.__v == null ? { $exists: false } : tracking.__v,
+  }, {
+    $set: changes,
+    $inc: { __v: 1 },
+    $push: { activityHistory: {
+      type: "milestone_updated", status: milestone.code,
+      message: `${milestone.label} completion reversed by ${snapshot.name || "user"}. Stage reopened.`,
+      previousValue, newValue: { action: "completion_reversed", shiftDays: -shiftDays }, updatedBy: snapshot, createdAt: new Date(),
+    } },
+  }, { new: true, runValidators: true });
+  if (!saved) throw new Error("This order changed while reversing. Refresh and try again");
+  return saved;
+};
+
 /* =========================================================
    UPDATE ESTIMATED DATE
 
@@ -3716,6 +3781,7 @@ module.exports = {
 
   /* UPDATE */
   completeMilestone,
+  reverseMilestone,
   updateEstimatedDate,
   updateTransporter,
 
