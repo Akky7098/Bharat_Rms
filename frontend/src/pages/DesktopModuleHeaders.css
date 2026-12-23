@@ -72,3 +72,21 @@
   .dashboard .main .moa-unified-header :is(input, select) { min-height: 38px; }
   .dashboard .main .it-support-header-content { flex: 1; min-width: 200px; }
 }
+
+/* Management Analysis: one compact gutter after the attached toolbar. */
+@media (min-width: 901px) {
+  .dashboard .main .management-order-analysis > .moa-unified-header {
+    margin-bottom: 0 !important;
+  }
+  .dashboard .main .management-order-analysis > .moa-scroll {
+    padding-top: 10px !important;
+  }
+  .dashboard .main .management-order-analysis .moa-current-period-compact {
+    margin-top: 0 !important;
+    margin-bottom: 8px !important;
+  }
+  .dashboard .main .management-order-analysis .moa-detail-kpis,
+  .dashboard .main .management-order-analysis .moa-overview-cards {
+    margin-top: 0 !important;
+  }
+}

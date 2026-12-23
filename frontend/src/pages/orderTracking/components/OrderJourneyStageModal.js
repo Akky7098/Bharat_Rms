@@ -1,3 +1,5 @@
+import {hasPartialProgress} from "../partialProgress";
+import PartialProgressDetails from "./PartialProgressDetails";
 import React from "react";
 
 import {
@@ -20,6 +22,7 @@ import {
 
 const OrderJourneyStageModal = ({
   stage,
+  tracking,
   onClose,
 }) => {
   if (
@@ -143,6 +146,7 @@ const OrderJourneyStageModal = ({
         </header>
 
         <div className="ot-journey-modal__body">
+          {tracking && milestone.code !== 'planning' ? <PartialProgressDetails tracking={tracking} stage={milestone}/> : null}
 
           <div
             className={[
@@ -175,7 +179,7 @@ const OrderJourneyStageModal = ({
               </span>
 
               <strong>
-                {completed
+                {hasPartialProgress(milestone) ? "Partially completed" : completed
                   ? "Completed"
                   : stage.state ===
                       "current"

@@ -1,3 +1,5 @@
+import { getProductConfig } from "../../services/enquiryForm";
+import { getSteelFilterOptions, mergeSteelCatalog } from "./steelGradeFilters";
 import OrderTrackingStatusFilter from "./components/OrderTrackingStatusFilter";
 import ModuleDownload, { useModuleReport } from "../../components/ModuleDownload";
 import { fetchAllReportRows } from "../../services/reportExportService";
@@ -238,12 +240,29 @@ const OrderTrackingPage = ({
 
   const [mill, setMill] = useState("");
   const [mills, setMills] = useState([]);
+  const [steelCategory, setSteelCategory] = useState("");
+  const [steelCatalog, setSteelCatalog] = useState(() => mergeSteelCatalog());
+  const [grade, setGrade] = useState("");
+  const [discoveredGrades, setDiscoveredGrades] = useState([]);
+  const { categories: steelCategories, grades } = getSteelFilterOptions(steelCatalog, steelCategory, discoveredGrades);
+
+  useEffect(() => {
+    let active = true;
+    getProductConfig().then(config => {
+      if (active) setSteelCatalog(previous => mergeSteelCatalog(Object.fromEntries(
+        Object.entries(mergeSteelCatalog(config)).map(([key, values]) => [key, [...new Set([...values, ...(previous[key] || [])])]])
+      )));
+    }).catch(() => {
+      // The bundled Enquiry catalogue remains available if the request fails.
+    });
+    return () => { active = false; };
+  }, []);
   const [fromDate, setFromDate] = useState("");
   const [toDate, setToDate] = useState("");
   const [syncMessage, setSyncMessage] = useState("");
 
   useModuleReport(async () => {
-    const filters = { search: search.trim(), status, orderType, processType, mill, fromDate, toDate };
+    const filters = { search: search.trim(), status, orderType, processType, mill, grade, steelCategory, fromDate, toDate };
     const rows = await fetchAllReportRows(getOrderTrackingList, filters);
     const healthCounts = rows.reduce((counts, row) => {
       const label = getOrderHealth(row).label;
@@ -323,7 +342,7 @@ const OrderTrackingPage = ({
 
           const response =
             await getOrderTrackingList({
-              mill, fromDate, toDate,
+              mill, grade, steelCategory, fromDate, toDate,
               page:
                 finalPage,
 
@@ -356,11 +375,19 @@ const OrderTrackingPage = ({
             normalized.items
           );
           setMills(response?.data?.mills || []);
+          setDiscoveredGrades(response?.data?.grades || []);
+          if (response?.data?.gradeCatalog) {
+            setSteelCatalog(previous => mergeSteelCatalog({ ...previous, ...response.data.gradeCatalog }));
+          }
 
           setPagination(
             normalized.pagination
           );
         } catch (err) {
+          if (grade || steelCategory) {
+            setTrackings([]);
+            setPagination({ page: 1, limit: PAGE_SIZE, total: 0, totalPages: 1 });
+          }
           setError(
             err?.response
               ?.data
@@ -378,7 +405,7 @@ const OrderTrackingPage = ({
         search,
         status,
         orderType,
-        processType, mill, fromDate, toDate,
+        processType, mill, grade, steelCategory, fromDate, toDate,
       ]
     );
 
@@ -695,15 +722,17 @@ const OrderTrackingPage = ({
         let cursor;
         let processed = 0;
         let failed = 0;
+        const failureReasons = new Set();
         do {
           const response = await syncApprovedSalesOrders(cursor);
           const batch = response.data || {};
           processed += (batch.syncedCount || 0) + (batch.alreadySyncedCount || 0) + (batch.failedCount || 0);
           failed += batch.failedCount || 0;
+          (batch.failed || []).forEach(item => failureReasons.add(item.error || item.message || "Check Sales Order process details"));
           setSyncMessage(`Syncing: ${processed} orders checked…`);
           cursor = batch.nextCursor;
         } while (cursor);
-        setSyncMessage(`Sync complete: ${processed} orders checked${failed ? `; ${failed} could not sync` : ""}.`);
+        setSyncMessage(`Sync complete: ${processed} approved orders checked; ${processed - failed} synced or already linked; ${failed} could not sync.${failureReasons.size ? ` Reasons: ${[...failureReasons].join(" ")}` : ""}`);
 
       } catch (err) {
         setError(
@@ -1051,9 +1080,17 @@ const OrderTrackingPage = ({
             <option value="">All mills</option>
             {mills.map(value => <option key={value} value={value}>{value}</option>)}
           </select>
+          <select aria-label="Steel category" value={steelCategory} onChange={event => { setSteelCategory(event.target.value); setGrade(""); setPage(1); }}>
+            <option value="">All steel categories</option>
+            {steelCategories.map(value => <option key={value} value={value}>{value.replaceAll("_", " ").replace(/\b\w/g, letter => letter.toUpperCase())}</option>)}
+          </select>
+          <select aria-label="Grade" value={grade} onChange={event => { setGrade(event.target.value); setPage(1); }}>
+            <option value="">All grades</option>
+            {grades.map(value => <option key={value} value={value}>{value}</option>)}
+          </select>
           <label className="ot-date-filter">From (order / approval)<input type="date" value={fromDate} max={toDate || undefined} onChange={event => { setFromDate(event.target.value); setPage(1); }} /></label>
           <label className="ot-date-filter">To<input type="date" value={toDate} min={fromDate || undefined} onChange={event => { setToDate(event.target.value); setPage(1); }} /></label>
-          <button type="button" className="ot-btn ot-btn--secondary" onClick={() => { setMill(""); setFromDate(""); setToDate(""); setStatus(""); setOrderType(""); setProcessType(""); setSearch(""); setPage(1); }}>Clear filters</button>
+          <button type="button" className="ot-btn ot-btn--secondary" onClick={() => { setMill(""); setSteelCategory(""); setGrade(""); setFromDate(""); setToDate(""); setStatus(""); setOrderType(""); setProcessType(""); setSearch(""); setPage(1); }}>Clear filters</button>
 
           <div className="ot-filter-label">
 
@@ -1131,6 +1168,7 @@ const OrderTrackingPage = ({
               Forged + Q&T
             </option>
 
+            <option value="NHO_PENDING">N.H.O. — route pending</option>
             <option value="H_O">
               H.O.
             </option>

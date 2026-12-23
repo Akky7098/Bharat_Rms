@@ -456,7 +456,7 @@ const getActionButtonText = () => {
 
   return (
     isManager &&
-    ["pending_admin_review", "pending_manager_approval"].includes(status)
+    ["pending_admin_review", "pending_manager_approval", "rejected_by_admin"].includes(status)
   );
 };
 

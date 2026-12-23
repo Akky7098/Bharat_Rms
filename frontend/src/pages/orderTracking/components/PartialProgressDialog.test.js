@@ -1,0 +1,31 @@
+import React from 'react';
+import {render,screen,fireEvent,waitFor} from '@testing-library/react';
+import '@testing-library/jest-dom';
+import PartialProgressDialog from './PartialProgressDialog';
+import {getTrackingQuantities,updateTrackingQuantities} from '../../../services/orderTrackingService';
+jest.mock('../../../services/orderTrackingService',()=>({getTrackingQuantities:jest.fn(),updateTrackingQuantities:jest.fn()}));
+beforeAll(()=>{HTMLDialogElement.prototype.showModal=function(){this.setAttribute("open", "");};});
+beforeEach(()=>{jest.clearAllMocks();getTrackingQuantities.mockResolvedValue({initialized:false,version:'2026-12-23',sourceText:'D3 - 225 DIA X 1500 MM - 2 PCS',items:[{id:'item-1',description:'D3 - 225 DIA X 1500 MM - 2 PCS',quantity:2,unit:'PCS',weightKG:936.309,completed:0,remaining:2,available:2}]});updateTrackingQuantities.mockResolvedValue({success:true});});
+test('selecting a two-piece line starts with one, requires confirmation and sends only selected quantity',async()=>{
+  const onSaved=jest.fn();render(<PartialProgressDialog trackingId="order" stage={{_id:'cutting',label:'Cutting',isCurrent:true}} onClose={()=>{}} onSaved={onSaved}/>);
+  await screen.findByText('1. D3 - 225 DIA X 1500 MM - 2 PCS');
+  fireEvent.click(screen.getByLabelText('1. D3 - 225 DIA X 1500 MM - 2 PCS'));
+  expect(screen.getByLabelText('Complete quantity 1')).toHaveValue(1);
+  expect(screen.getByRole('button',{name:'Confirm completed quantity'})).toBeDisabled();
+  fireEvent.click(screen.getByLabelText('I have checked all material lines and ordered quantities.'));
+  fireEvent.click(screen.getByRole('button',{name:'Confirm completed quantity'}));
+  await waitFor(()=>expect(onSaved).toHaveBeenCalled());
+  expect(updateTrackingQuantities.mock.calls[0][2].items).toEqual([{itemId:'item-1',quantity:1}]);
+});
+test('all eligible pieces selects two and invalid quantities cannot be submitted',async()=>{
+  render(<PartialProgressDialog trackingId="order" stage={{_id:'cutting',label:'Cutting'}} onClose={()=>{}} onSaved={()=>{}}/>);
+  await screen.findByText('1. D3 - 225 DIA X 1500 MM - 2 PCS');
+  fireEvent.click(screen.getByLabelText('1. D3 - 225 DIA X 1500 MM - 2 PCS'));
+  fireEvent.click(screen.getByLabelText('All eligible pieces'));
+  expect(screen.getByLabelText('Complete quantity 1')).toHaveValue(2);
+  fireEvent.click(screen.getByLabelText('I have checked all material lines and ordered quantities.'));
+  fireEvent.change(screen.getByLabelText('Complete quantity 1'),{target:{value:'3'}});
+  expect(screen.getByRole('button',{name:'Confirm completed quantity'})).toBeDisabled();
+  fireEvent.change(screen.getByLabelText('Complete quantity 1'),{target:{value:'0.5'}});
+  expect(screen.getByRole('button',{name:'Confirm completed quantity'})).toBeDisabled();
+});

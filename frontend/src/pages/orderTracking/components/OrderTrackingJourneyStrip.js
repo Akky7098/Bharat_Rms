@@ -1,3 +1,4 @@
+import {hasPartialProgress} from "../partialProgress";
 import React, {
   useMemo,
   useState,
@@ -140,6 +141,7 @@ const OrderTrackingJourneyStrip = ({
                         }
                       </span>
 
+                      {hasPartialProgress(stage.milestone) ? <small className="ot-partial-badge">Partially completed</small> : null}
                       {stage.hasRevision ? (
                         <small className="ot-journey-node__revision">
                           Plan revised
@@ -188,6 +190,7 @@ const OrderTrackingJourneyStrip = ({
       </section>
 
       <OrderJourneyStageModal
+        tracking={tracking}
         stage={
           selectedStage
         }

@@ -1,0 +1,24 @@
+# Bharat RMS React application — Hostinger / Apache / LiteSpeed.
+DirectoryIndex index.html
+
+<IfModule mod_rewrite.c>
+  RewriteEngine On
+  RewriteBase /
+
+  # Serve real files/directories normally; missing assets must remain 404s.
+  RewriteCond %{REQUEST_FILENAME} -f [OR]
+  RewriteCond %{REQUEST_FILENAME} -d
+  RewriteRule ^ - [L]
+  RewriteRule ^(?:static|api|socket\.io)(?:/|$) - [L]
+  RewriteRule \.[A-Za-z0-9]{1,10}$ - [L]
+
+  # React BrowserRouter handles /dashboard, /enquiries and client routes.
+  RewriteRule ^ index.html [L]
+</IfModule>
+
+<IfModule mod_headers.c>
+  # Check for the current app shell and service worker after each release.
+  <FilesMatch "^(index\.html|asset-manifest\.json|manifest\.json|bharat-rms-sw-v5\.js)$">
+    Header set Cache-Control "no-cache, max-age=0, must-revalidate"
+  </FilesMatch>
+</IfModule>

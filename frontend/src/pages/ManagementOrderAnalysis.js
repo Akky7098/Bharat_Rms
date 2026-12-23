@@ -1128,9 +1128,7 @@ function OrderCard({
           </span>
 
           <strong>
-            {formatKG(
-              orderedKG
-            )}
+            {orderedKG > 0 ? formatKG(orderedKG) : "Weight needs details"}
           </strong>
         </div>
       </div>

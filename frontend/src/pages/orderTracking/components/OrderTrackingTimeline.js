@@ -1,3 +1,6 @@
+import PartialProgressDialog from "./PartialProgressDialog";
+import PartialProgressDetails from "./PartialProgressDetails";
+import { hasPartialProgress, materialProgress } from "../partialProgress";
 import ReverseCompletionDialog from "./ReverseCompletionDialog";
 import React, {
   useMemo,
@@ -71,6 +74,7 @@ const OrderTrackingTimeline = ({
     setError,
   ] = useState("");
 
+  const [partialModal, setPartialModal] = useState(null);
   const [reverseModal, setReverseModal] = useState(null);
   const reverseCompletion = async () => {
     if (!reverseModal || updatingId) return;
@@ -308,6 +312,11 @@ const OrderTrackingTimeline = ({
         return;
       }
 
+      if (tracking.partialMaterial?.items?.length) {
+        setPartialModal({stage: milestone, completeRemaining: true});
+        return;
+      }
+
       /*
        * Frontend safety:
        * Planning can never be manually completed.
@@ -511,10 +520,14 @@ const OrderTrackingTimeline = ({
                * - non-Planning stage
                * - incomplete stage
                */
-              const canMarkDone =
-                current &&
-                !completed &&
-                !isPlanning;
+              const quantityMode = Boolean(tracking.partialMaterial?.items?.length);
+              const stagesBefore = milestones.slice(0,index);
+              const previous = stagesBefore[stagesBefore.length-1];
+              const progressRows = materialProgress(tracking,milestone);
+              const priorRows = previous ? materialProgress(tracking,previous) : [];
+              const hasEligible = progressRows.some(row => (priorRows.find(p=>p.id===row.id)?.completed || 0) > row.completed);
+              const allowed = !tracking.isOnHold && !["on_hold","cancelled"].includes(tracking.currentStatus);
+              const canMarkDone = allowed && !completed && !isPlanning && (quantityMode ? hasEligible : current);
 
               /* ===========================================
                  PERFORMANCE
@@ -659,7 +672,7 @@ const OrderTrackingTimeline = ({
                           >
                             <i />
 
-                            {completed
+                            {hasPartialProgress(milestone) ? "Partial" : completed
                               ? "Completed"
                               : current
                               ? "Current"
@@ -691,14 +704,16 @@ const OrderTrackingTimeline = ({
                           Planning NEVER gets this button.
                       =================================== */}
 
-                      {milestone.status === "completed" && !isPlanning &&
+                      {!(milestone.partialEntries || []).length && milestone.status === "completed" && !isPlanning &&
                         !["cancelled", "on_hold"].includes(tracking.currentStatus) && !tracking.isOnHold &&
-                        !milestones.slice(index + 1).some(stage => isMilestoneCompleted(stage)) ? (
+                        !milestones.slice(index + 1).some(stage => isMilestoneCompleted(stage) || (stage.partialEntries || []).some(event => !event.reversed)) ? (
                         <button type="button" className="ot-reverse-completion-btn" disabled={Boolean(updatingId)} onClick={() => { setError(""); setReverseModal(milestone); }}>
                           <RotateCcw size={16} /> Reverse completion
                         </button>
                       ) : null}
 
+                      {allowed && !isPlanning && !completed && (quantityMode ? hasEligible : current) ? <button type="button" className="ot-partial-btn" disabled={Boolean(updatingId)} onClick={()=>{setError("");setPartialModal({stage:milestone});}}>Partial {milestone.label}</button> : null}
+                      {allowed && (milestone.partialEntries || []).some(e=>!e.reversed) ? <button type="button" className="ot-reverse-completion-btn" disabled={Boolean(updatingId)} onClick={()=>{setError("");setReverseModal({...milestone,quantityReversal:true});}}>Reverse latest quantity update</button> : null}
                       {canMarkDone ? (
                         <button
                           type="button"
@@ -726,6 +741,8 @@ const OrderTrackingTimeline = ({
                       ) : null}
 
                     </div>
+
+                    {quantityMode && !isPlanning ? <PartialProgressDetails tracking={tracking} stage={milestone} compact /> : null}
 
                     {/* =====================================
                         DATES
@@ -996,6 +1013,7 @@ const OrderTrackingTimeline = ({
           REVISE DATE MODAL
       =================================================== */}
 
+      {partialModal && <PartialProgressDialog trackingId={tracking._id} stage={partialModal.stage} completeRemaining={partialModal.completeRemaining} onClose={()=>setPartialModal(null)} onSaved={async()=>{await onUpdated?.();setPartialModal(null);}} />}
       {reverseModal && <ReverseCompletionDialog milestone={reverseModal} busy={Boolean(updatingId)} error={error} onCancel={() => setReverseModal(null)} onConfirm={reverseCompletion} />}
 
       <EditEstimatedDateModal

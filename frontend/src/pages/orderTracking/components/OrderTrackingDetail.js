@@ -1,3 +1,4 @@
+import {hasPartialProgress} from "../partialProgress";
 import React, { useState } from "react";
 import { saveReport } from "../../../services/reportExportService";
 import { buildTrackingDetailReport } from "../orderTrackingDetailReport";
@@ -155,6 +156,7 @@ const OrderTrackingDetail = ({
                 statusMeta.label}
             </span>
 
+            {(tracking.milestones || []).some(hasPartialProgress) ? <span className="ot-partial-badge">Partial material progress</span> : null}
             <span className="ot-order-type ot-order-type--hero">
   {prettyOrderType(
     tracking.orderType

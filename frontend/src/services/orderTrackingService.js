@@ -94,6 +94,12 @@ export const getOrderTrackingList = async (params = {}) => {
       requestConfig(params)
     );
 
+    if (params.grade || params.steelCategory) {
+      const applied = response.data?.data?.appliedFilters;
+      if (!applied || applied.grade !== String(params.grade || "") || applied.steelCategory !== String(params.steelCategory || "")) {
+        throw new Error("The connected backend has not applied the grade/category filters. Deploy the updated backend and restart Node, then retry.");
+      }
+    }
     return response.data;
   } catch (error) {
     throw new Error(
@@ -615,4 +621,17 @@ export const reverseTrackingMilestone = async (trackingId, milestoneId) => {
   } catch (error) {
     throw new Error(getErrorMessage(error, "Unable to reverse completion"));
   }
+};
+
+export const getTrackingQuantities = async (trackingId, milestoneId) => {
+  try {
+    const response = await axios.get(`${API_URL}/${trackingId}/milestones/${milestoneId}/quantities`, {headers:authHeaders()});
+    return response.data.data;
+  } catch (error) { throw new Error(getErrorMessage(error, 'Unable to load material quantities')); }
+};
+export const updateTrackingQuantities = async (trackingId, milestoneId, payload) => {
+  try {
+    const response = await axios.patch(`${API_URL}/${trackingId}/milestones/${milestoneId}/quantities`, payload, {headers:authHeaders()});
+    return response.data;
+  } catch (error) { throw new Error(getErrorMessage(error, 'Unable to save partial progress')); }
 };

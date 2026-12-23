@@ -39,13 +39,26 @@ const MetaRow = ({
   </div>
 );
 
+export const getLinkedSalesOrderPdfUrl = pdf => {
+  if (!pdf?.fileUrl) return "";
+  try {
+    const backend = process.env.REACT_APP_BACKEND_URL || "https://bharatspecialsteels.bharatspecialsteels.com";
+    const url = new URL(pdf.fileUrl, `${backend.replace(/\/+$/, "")}/`);
+    if (!["https:", "http:"].includes(url.protocol)) return "";
+    if (pdf.updatedAt) url.searchParams.set("t", pdf.updatedAt);
+    return url.href;
+  } catch { return ""; }
+};
+
 const OrderTrackingMetaCard = ({
   tracking,
   onDownloadPdf,
   downloadingPdf = false,
-}) => (
+}) => {
+  const salesOrderPdfUrl = getLinkedSalesOrderPdfUrl(tracking.salesOrderPdf);
+  return (
   <section className="ot-side-card">
-    <div className="ot-side-card__head">
+    <div className="ot-side-card__head ot-summary-head">
       <div>
         <span className="ot-eyebrow">
           ORDER SUMMARY
@@ -55,10 +68,21 @@ const OrderTrackingMetaCard = ({
           Order Details
         </h3>
       </div>
+      <div className="ot-summary-documents">
       <button type="button" className="ot-btn ot-summary-pdf" onClick={onDownloadPdf} disabled={downloadingPdf} aria-label="Download order tracking PDF">
         {downloadingPdf ? <Loader2 size={16} className="ot-spin" /> : <FileDown size={16} />}
-        {downloadingPdf ? "Preparing…" : "PDF"}
+        {downloadingPdf ? "Preparing…" : "Order Tracking PDF"}
       </button>
+      {salesOrderPdfUrl ? (
+        <a className="ot-btn ot-summary-pdf" href={salesOrderPdfUrl} target="_blank" rel="noreferrer" aria-label="Open linked sales order PDF">
+          <FileDown size={16} /> Sales Order PDF
+        </a>
+      ) : (
+        <button type="button" className="ot-btn ot-summary-pdf" disabled title="No PDF is available for the linked sales order">
+          <FileDown size={16} /> Sales Order PDF unavailable
+        </button>
+      )}
+      </div>
     </div>
 
     <div className="ot-side-card__body">
@@ -114,6 +138,7 @@ const OrderTrackingMetaCard = ({
       />
     </div>
   </section>
-);
+  );
+};
 
 export default OrderTrackingMetaCard;

@@ -1,3 +1,4 @@
+import {materialProgress, hasPartialProgress, quantityText} from "./partialProgress";
 import { formatDate, formatOrderDate, formatMaterial, getOrderHealth, prettyOrderType, prettyProcessType, prettySupplyCondition } from './orderTrackingUtils';
 
 export function buildTrackingDetailReport(tracking) {
@@ -32,12 +33,12 @@ export function buildTrackingDetailReport(tracking) {
     columns: ['Stage', 'Status', 'Original plan', 'Current plan', 'Completed', 'Completed by', 'Comments'],
     rows: [...(tracking.milestones || [])].sort((a, b) => Number(a.sequence || 0) - Number(b.sequence || 0)).map(stage => [
       stage.label || stage.code || '—',
-      stage.isCurrent ? 'Current' : stage.status || 'pending',
+      hasPartialProgress(stage) ? 'Partially completed' : stage.isCurrent ? 'Current' : stage.status || 'pending',
       formatDate(stage.originalEstimatedDate || stage.estimatedDate),
       formatDate(stage.estimatedDate),
       formatDate(stage.actualDate),
       stage.completedBy?.name || '—',
-      [stage.comment, stage.estimatedDateComment].filter(Boolean).join('\n'),
+      [stage.comment, stage.estimatedDateComment, ...materialProgress(tracking,stage).map(item => `${item.description}: ${quantityText(item.completed)} / ${quantityText(item.quantity)} ${item.unit} completed; ${quantityText(item.remaining)} ${item.unit} remaining${item.weightKG == null ? '; weight unavailable' : `; total weight ${quantityText(item.weightKG)} KG (${item.weightSource})`}`), ...(stage.partialEntries || []).map(event => `${event.reversed ? 'REVERSED ' : ''}${event.createdAt} · ${event.performedBy?.name || 'User'} · ${(event.items || []).map(line=>`${line.itemId}: ${line.quantity}`).join(', ')} · ${event.comment || ''}`)].filter(Boolean).join('\n'),
     ]),
   };
 }

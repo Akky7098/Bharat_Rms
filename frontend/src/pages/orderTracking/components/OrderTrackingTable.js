@@ -1,3 +1,4 @@
+import {hasPartialProgress} from "../partialProgress";
 import React from "react";
 
 import {
@@ -172,6 +173,7 @@ const OrderTrackingTable = ({
                         {tracking.currentStatusLabel ||
                           statusMeta.label}
                       </span>
+                      {(tracking.milestones || []).some(hasPartialProgress) ? <small className="ot-partial-badge">Partial material progress</small> : null}
                     </td>
 
                     <td>
@@ -301,6 +303,7 @@ const OrderTrackingTable = ({
   </span>
 </div>
 
+                {(tracking.milestones || []).some(hasPartialProgress) ? <small className="ot-partial-badge">Partial material progress</small> : null}
                 <div className="ot-mobile-order__status">
                   <span
                     className={`ot-status-pill ${statusMeta.className}`}
