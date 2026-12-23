@@ -287,7 +287,9 @@ const approveSalesOrderByManager = async (req, res) => {
       await salesOrderService.approveSalesOrderByManager(
         req.params.id,
         {
-          managerName: req.body.managerName || "Mdsir",
+          _id: req.user._id,
+          name: req.user.name,
+          email: req.user.email,
         }
       );
 
@@ -324,7 +326,9 @@ const rejectSalesOrderByManager = async (req, res) => {
         req.params.id,
         rejectionComment,
         {
-          managerName: req.body.managerName || "Md sir",
+          managerId: req.user._id,
+          managerName: req.user.name || "MD Sir",
+          managerEmail: req.user.email,
         }
       );
 

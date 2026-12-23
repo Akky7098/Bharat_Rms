@@ -1,3 +1,6 @@
+const { materialLengthWeight } = require("../util/materialLengthWeight");
+const { materialGrade } = require("./bharat-ai/reports/materialGrade");
+const { canonicalGrade } = require("./bharat-ai/context/gradeIdentifier");
 const SalesOrder =
   require("../model/salesOrderModel");
 
@@ -32,8 +35,7 @@ const cleanText = (value) =>
 
 
 const normalizeGrade = (value) =>
-  cleanText(value)
-    .toUpperCase();
+  canonicalGrade(cleanText(value));
 
 
 const toNumber = (value) => {
@@ -360,7 +362,7 @@ const removeRatePart = (
       ""
     );
 
-  return text.trim();
+  return text.split(/@|\bat\s+(?:Rs\.?\s*)?\d|--\s*\d+(?:\.\d+)?\s*\/\s*kg|\bRs\.?\s*\d/i)[0].trim();
 };
 
 
@@ -439,7 +441,10 @@ const parseDimensionalWeightKG =
       removeRatePart(
         original
       )
+        .replace(/[–—−]/g, "-")
         .replace(/,/g, "")
+        .replace(/\b(\d+(?:\.\d+)?)\s*DIA(?=\s|[:=-]|\d|$)/gi, "DIA $1 ")
+        .replace(/(\d)\s*(?:THK?|THICK)\b/gi, "$1 MM")
         .replace(
           /[×*]/g,
           "X"
@@ -477,7 +482,7 @@ const parseDimensionalWeightKG =
 
     const roundMatch =
       text.match(
-        /\b(?:DIA|DIAMETER|Ø)\s*[:=-]?\s*(\d+(?:\.\d+)?)\s*(?:MM)?\s*X\s*(\d+(?:\.\d+)?)\s*(?:MM)?\b/i
+        /\b(?:DIA|DIAMETER|Ø)\s*[:=-]?\s*(\d+(?:\.\d+)?)\s*(?:MM)?(?:\s*X\s*|\s+)(\d+(?:\.\d+)?)\s*(?:MM)?\b/i
       );
 
     if (roundMatch) {
@@ -854,10 +859,7 @@ const parseQuantityToKG = (
      DIMENSIONAL
   ===================================================== */
 
-  const dimensional =
-    parseDimensionalWeightKG(
-      quantityText
-    );
+  const dimensional = materialLengthWeight(quantityText) || parseDimensionalWeightKG(quantityText);
 
   if (dimensional) {
     return {
@@ -911,6 +913,10 @@ const extractGradeFromText = (
     return "";
   }
 
+  const recognized = materialGrade({ original: text });
+  if (recognized.skip || /^(?:SUPPLY|FINISHED|FINISH|TOTAL|MAKE|NOTE)\b/i.test(text)) return "";
+  if (recognized.grade) return canonicalGrade(recognized.grade);
+
   let workingText =
     text.replace(
       /^\s*\d+\s*[.)\-:]\s*/,
@@ -936,9 +942,7 @@ const extractGradeFromText = (
     );
 
   if (dinGrade?.[1]) {
-    return normalizeGrade(
-      dinGrade[1]
-    );
+    return canonicalGrade(dinGrade[1]);
   }
 
   const firstToken =
@@ -1139,7 +1143,7 @@ const extractSalesOrderItems = (
   ===================================================== */
 
   const rows =
-    String(raw)
+    String(raw).replace(/\s+\d+[.)]\s*(?=[A-Z][A-Z0-9]*\s*(?:[-/] |[-/]|DIA|\d))/gi, "\n")
       .split(
         /\r?\n|;/
       )

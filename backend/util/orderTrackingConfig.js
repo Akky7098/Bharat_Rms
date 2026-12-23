@@ -21,6 +21,7 @@
 ========================================================= */
 
 const PROCESS_TYPES = {
+  NHO_PENDING: "NHO_PENDING",
   AS_ROLLED:
     "AS_ROLLED",
 
@@ -167,6 +168,11 @@ const addLogisticsStages = (
 ========================================================= */
 
 const PROCESS_FLOWS = {
+  [PROCESS_TYPES.NHO_PENDING]: [
+    { code: "planning", label: "Planning", day: 0 },
+    { code: "inspection", label: "Production route pending confirmation", day: null },
+    ...addLogisticsStages(0).map(stage => ({ ...stage, day: null })),
+  ],
   /* =======================================================
      1. AS ROLLED
 

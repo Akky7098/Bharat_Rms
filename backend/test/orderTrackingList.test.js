@@ -15,6 +15,7 @@ const chain = rows => ({
 });
 require.cache[trackingPath] = { id: trackingPath, filename: trackingPath, loaded: true, exports: {
   find(filter) { trackingFilter = filter; return chain(filter.salesOrderId ? [] : [{ _id: 't1', salesOrderId: 's1' }]); },
+  distinct(field) { return Promise.resolve(field === "material.grade" ? ["EN31"] : ["DB-6 - 100 x 200 - 2 pcs"]); },
   countDocuments() { return Promise.resolve(1); },
 } };
 require.cache[salesPath] = { id: salesPath, filename: salesPath, loaded: true, exports: {
@@ -66,4 +67,55 @@ test('multiple selected statuses use OR within the status filter', async () => {
   assert.deepEqual(trackingFilter.currentStatus, { $in: ['delivered'] });
   await service.getAllOrderTrackings({ status: '' });
   assert.equal(trackingFilter.currentStatus, undefined);
+});
+
+test('grade filter combines with mill, status and exports list query', async () => {
+  salesFilters = [];
+  const result = await service.getAllOrderTrackings({ grade: 'EN31', mill: 'Kesari', status: 'cutting' });
+  assert.ok(result.grades.includes('DIN 1.2714/DB6'));
+  assert.ok(result.grades.includes('EN31'));
+  assert.ok(result.grades.includes('M42'));
+  const pattern = trackingFilter.$and[0].$or[0]['material.grade'];
+  assert.ok(pattern.test('EN-31'));
+  assert.ok(!pattern.test('EN310'));
+  assert.deepEqual(trackingFilter.currentStatus, { $in: ['cutting'] });
+  assert.deepEqual(trackingFilter.salesOrderId, { $in: ['s1'] });
+});
+
+test('grade options and matching support free-text grades and DIN variants', () => {
+  const { extractTrackingGrades, trackingGradePattern } = require('../util/orderTrackingGrade');
+  assert.deepEqual(extractTrackingGrades(['EN31 - 100 X 200\nMAKE - INDIAN\nDB-6 / 100\nMS - 100', 'DIN 1.2714 - 200']), ['DB6', 'DIN 1.2714/DB6', 'DIN1.2714', 'EN31', 'MS']);
+  const din = trackingGradePattern('DIN1.2714');
+  assert.ok(din.test('DIN 1.2714 - 100'));
+  assert.ok(din.test('1.2714 / DB6'));
+  assert.ok(!din.test('1.27140'));
+  assert.throws(() => trackingGradePattern('.*'), /Invalid/);
+});
+
+test('category restricts grades and matches equivalent designations', async () => {
+  salesFilters = [];
+  const result = await service.getAllOrderTrackings({ steelCategory: 'tool_and_die_steel', grade: 'DIN 1.2379/D2' });
+  assert.ok(result.grades.includes('DIN 1.2379/D2'));
+  assert.ok(!result.grades.includes('EN19'));
+  assert.ok(trackingFilter.$and[0].$or[0]['material.grade'].test('H-13'));
+  assert.ok(trackingFilter.$and[1].$or[0]['material.grade'].test('D2 - 100 x 200'));
+  await assert.rejects(service.getAllOrderTrackings({ steelCategory: 'invalid' }), /category/);
+});
+
+test('discovers actual material grades beyond the enquiry catalogue', () => {
+  const { buildGradeCatalog } = require('../util/orderTrackingGrade');
+  const result = buildGradeCatalog(['MAKE - SBE GERMANY M2 - DIA 104 X 500', 'MS 215 x 75 x 30 4 Nos', 'EN8D Dia 127 x 41', 'CUSTOM123 - 100 X 200 X 30 - 1 pcs']);
+  assert.ok(result.high_speed_steel.includes('M2'));
+  assert.ok(result.carbon_steel.includes('MS'));
+  assert.ok(result.carbon_steel.includes('EN8D'));
+  assert.ok(result.other.includes('CUSTOM123'));
+});
+test('returns applied filters so clients can detect an outdated API', async () => {
+  salesFilters = [];
+  const result = await service.getAllOrderTrackings({ grade: '16MnCr5', steelCategory: 'alloy_steel' });
+  assert.deepEqual(result.appliedFilters, { grade: '16MnCr5', steelCategory: 'alloy_steel' });
+  const gradePattern = trackingFilter.$and[1].$or[1]['material.description'];
+  assert.ok(gradePattern.test('16MnCr5 - 100 X 200'));
+  assert.ok(!gradePattern.test('M2 - 104 X 500'));
+  assert.ok(!gradePattern.test('D3 - 225 DIA X 1500'));
 });

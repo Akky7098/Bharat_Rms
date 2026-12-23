@@ -159,8 +159,24 @@ const attachmentSchema = new Schema(
    MILESTONE
 ========================================================= */
 
+const partialLineSchema = new Schema({
+  itemId: { type: String, required: true }, quantity: { type: Number, required: true, min: 0 },
+  weightKG: { type: Number, default: null, min: 0 },
+}, { _id: false });
+const partialEntrySchema = new Schema({
+  requestId: { type: String, required: true }, items: [partialLineSchema],
+  comment: { type: String, default: "" }, createdAt: { type: Date, required: true },
+  performedBy: userSnapshotSchema, reversed: { type: Boolean, default: false },
+}, { _id: true });
+const partialItemSchema = new Schema({
+  id: { type: String, required: true }, description: { type: String, required: true },
+  grade: String, quantity: { type: Number, required: true, min: 0.000001 },
+  unit: { type: String, enum: ['PCS', 'KG', 'M'], required: true },
+  weightKG: { type: Number, default: null, min: 0 }, weightSource: String,
+}, { _id: false });
 const milestoneSchema = new Schema(
   {
+    partialEntries: { type: [partialEntrySchema], default: [] },
     sequence: {
       type: Number,
       required: true,
@@ -478,6 +494,12 @@ const orderTrackingSchema = new Schema(
        MATERIAL SNAPSHOT
     ----------------------------------------------------- */
 
+    partialMaterial: {
+      sourceText: String,
+      confirmedAt: Date,
+      confirmedBy: userSnapshotSchema,
+      items: { type: [partialItemSchema], default: [] },
+    },
     material: {
       grade: {
         type: String,

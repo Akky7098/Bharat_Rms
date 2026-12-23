@@ -501,3 +501,15 @@ module.exports = {
   updateEstimatedDate,
   updateTransporter,
 };
+module.exports.getPartialProgress = async (req, res) => {
+  try {
+    const data = await require('../services/orderTrackingPartialService').preview(req.params.id, req.params.milestoneId);
+    return res.json({success:true, data});
+  } catch (error) { return res.status(400).json({success:false,message:error.message}); }
+};
+module.exports.updatePartialProgress = async (req, res) => {
+  try {
+    const data = await require('../services/orderTrackingPartialService').update({...req.body, trackingId:req.params.id, milestoneId:req.params.milestoneId, user:req.user});
+    return res.json({success:true, data});
+  } catch (error) { return res.status(400).json({success:false,message:error.message}); }
+};

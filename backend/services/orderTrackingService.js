@@ -1,3 +1,4 @@
+const { trackingGradePattern, categoryPattern, categoriesForMaterial, buildGradeCatalog, catalog } = require("../util/orderTrackingGrade");
 const mongoose = require("mongoose");
 
 const OrderTracking =
@@ -683,11 +684,7 @@ const generateMilestones = ({
        * Generate this stage's
        * initial ETA only once.
        */
-      const initialEstimatedDate =
-        addDays(
-          baseDate,
-          stage.day
-        );
+      const initialEstimatedDate = stage.day === null ? null : addDays(baseDate, stage.day);
 
       return {
         sequence:
@@ -711,9 +708,7 @@ const generateMilestones = ({
          * 24 Jun 2026
          */
         originalEstimatedDate:
-          new Date(
-            initialEstimatedDate
-          ),
+          initialEstimatedDate ? new Date(initialEstimatedDate) : null,
 
         /*
          * CURRENT WORKING ETA
@@ -722,9 +717,7 @@ const generateMilestones = ({
          * 19 Aug 2026
          */
         estimatedDate:
-          new Date(
-            initialEstimatedDate
-          ),
+          initialEstimatedDate ? new Date(initialEstimatedDate) : null,
 
         actualDate:
           null,
@@ -1374,7 +1367,7 @@ const createFromApprovedSalesOrder =
        H.O. / N.H.O.
     ===================================================== */
 
-    const finalOrderType =
+    let finalOrderType =
       normalizeOrderType(
         salesOrder
           .trackingOrderType ||
@@ -1395,29 +1388,22 @@ const createFromApprovedSalesOrder =
         .otherSupplyConditions ||
       "";
 
-    if (
-      finalOrderType ===
-        "N.H.O." &&
-      !supplyCondition
-    ) {
-      throw new Error(
-        "Supply condition is missing in the Sales Order"
-      );
-    }
-
     /* =====================================================
        RESOLVE PROCESS TYPE
     ===================================================== */
 
-    const processType =
-      resolveProcessType({
-        orderType:
-          finalOrderType,
-
-        supplyCondition,
-
-        otherSupplyConditions,
-      });
+    let processType;
+    let fallbackReason = "";
+    try {
+      processType = resolveProcessType({ orderType: finalOrderType, supplyCondition, otherSupplyConditions });
+    } catch (error) {
+      // Legacy orders without a resolvable route remain visible under the
+      // approved category fallback. Existing valid routes are never changed.
+      const categories = categoriesForMaterial(salesOrder.sizeGradeQuantityRate);
+      finalOrderType = categories.includes("alloy_steel") ? "N.H.O." : "H.O.";
+      processType = finalOrderType === "H.O." ? PROCESS_TYPES.H_O : PROCESS_TYPES.NHO_PENDING;
+      fallbackReason = ` Category fallback: ${finalOrderType}. Original route unresolved: ${error.message}`;
+    }
 
     /* =====================================================
        APPROVAL DATE
@@ -1875,7 +1861,7 @@ const createFromApprovedSalesOrder =
           message:
             planningMilestone
               ? (
-                  `Order tracking created after Sales Order approval. ` +
+                  `Order tracking created after Sales Order approval.${fallbackReason} ` +
                   `Planning was completed automatically on ${approvedAt.toLocaleString(
                     "en-IN"
                   )}. ` +
@@ -2476,6 +2462,8 @@ const getAllOrderTrackings =
       supplyCondition,
       search,
       mill,
+      grade,
+      steelCategory,
       fromDate,
       toDate,
     } = queryParams;
@@ -2486,6 +2474,16 @@ const getAllOrderTrackings =
     };
 
     const clauses = [];
+    if (steelCategory) {
+      const pattern = steelCategory === "other"
+        ? new RegExp(Object.keys(catalog).filter(key => key !== "other").map(key => categoryPattern(key).source).join("|"), "i")
+        : categoryPattern(steelCategory);
+      clauses.push({ [steelCategory === "other" ? "$nor" : "$or"]: [{ "material.grade": pattern }, { "material.description": pattern }] });
+    }
+    if (grade) {
+      const pattern = trackingGradePattern(grade);
+      clauses.push({ $or: [{ "material.grade": pattern }, { "material.description": pattern }] });
+    }
     if (mill) {
       const millOrders = await SalesOrder.find({
         $or: [
@@ -2612,12 +2610,16 @@ const getAllOrderTrackings =
         filter
       ),
   ]);
-    const [salesOrders, millValues, otherMillValues] = await Promise.all([
+    const [salesOrders, millValues, otherMillValues, gradeValues, descriptions, salesMaterials] = await Promise.all([
       SalesOrder.find({ _id: { $in: items.map(item => item.salesOrderId) } })
         .select("steelMill otherSteelMill salesPersonName").lean(),
       SalesOrder.distinct("steelMill", { isActive: { $ne: false }, approvalStatus: "approved" }),
       SalesOrder.distinct("otherSteelMill", { isActive: { $ne: false }, approvalStatus: "approved", steelMill: "Others" }),
+      OrderTracking.distinct("material.grade", { isActive: true }),
+      OrderTracking.distinct("material.description", { isActive: true }),
+      SalesOrder.distinct("sizeGradeQuantityRate", { approvalStatus: "approved", isActive: { $ne: false } }),
     ]);
+    const gradeCatalog = buildGradeCatalog([...gradeValues, ...descriptions, ...salesMaterials]);
     const salesMap = new Map(salesOrders.map(order => [String(order._id), order]));
     for (const item of items) {
       const order = salesMap.get(String(item.salesOrderId));
@@ -2626,6 +2628,10 @@ const getAllOrderTrackings =
     }
     return {
       items,
+      grades: steelCategory ? gradeCatalog[steelCategory] : [...new Set(Object.values(gradeCatalog).flat())].sort(),
+      gradeCatalog,
+      appliedFilters: { grade: String(grade || ""), steelCategory: String(steelCategory || "") },
+      steelCategories: Object.keys(catalog),
       mills: [...new Set([...millValues.filter(value => value !== "Others"), ...otherMillValues].filter(Boolean))].sort(),
 
       pagination: {
@@ -2681,6 +2687,13 @@ const getOrderTrackingById =
         "Order tracking not found"
       );
     }
+
+    // Resolve only the PDF belonging to this tracking record's linked order.
+    // Read existing files; never regenerate or modify the Sales Order package.
+    const salesOrder = tracking.salesOrderId ? await SalesOrder.findById(tracking.salesOrderId)
+      .select("pdf.fileUrl finalSalesOrderPackage.fileUrl preShipmentInspectionPdf.fileUrl updatedAt").lean() : null;
+    const fileUrl = salesOrder?.pdf?.fileUrl || salesOrder?.finalSalesOrderPackage?.fileUrl || salesOrder?.preShipmentInspectionPdf?.fileUrl;
+    tracking.salesOrderPdf = fileUrl ? { fileUrl, updatedAt: salesOrder.updatedAt || null } : null;
 
     return tracking;
   };
@@ -2829,6 +2842,12 @@ const completeMilestone =
         "Order is already delivered"
       );
     }
+
+    if (tracking.partialMaterial?.items?.length) {
+      throw new Error("This order uses material quantities. Use Complete remaining in the quantity popup");
+    }
+    // Prevent a legacy completion overwriting a concurrently started partial update.
+    tracking.$where = { updatedAt: tracking.updatedAt, __v: tracking.__v };
 
     const milestone =
       tracking.milestones.id(
@@ -3277,11 +3296,14 @@ const reverseMilestone = async ({ trackingId, milestoneId, user }) => {
   const tracking = await OrderTracking.findOne({ _id: trackingId, isActive: true });
   if (!tracking) throw new Error("Order tracking not found");
   if (["cancelled", "on_hold"].includes(tracking.currentStatus) || tracking.isOnHold) throw new Error("Resume the order before reversing a completion");
+  if (tracking.partialMaterial?.items?.length && tracking.milestones.id(milestoneId)?.partialEntries?.length) {
+    return require("./orderTrackingPartialService").reverse({ trackingId, milestoneId, user });
+  }
   const milestone = tracking.milestones.id(milestoneId);
   if (!milestone || milestone.status !== "completed" || !milestone.actualDate) throw new Error("Only a completed stage can be reversed");
   if (milestone.code === "planning") throw new Error("Planning is controlled by Sales Order approval and cannot be reversed here");
   const future = tracking.milestones.filter(item => Number(item.sequence) > Number(milestone.sequence));
-  if (future.some(item => item.status === "completed" || item.status === "skipped" || item.actualDate)) {
+  if (future.some(item => item.status === "completed" || item.status === "skipped" || item.actualDate || (item.partialEntries || []).some(event => !event.reversed))) {
     throw new Error("Reverse the most recently completed stage first");
   }
   const history = tracking.activityHistory || [];

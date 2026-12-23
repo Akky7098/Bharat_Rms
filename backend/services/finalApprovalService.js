@@ -225,16 +225,17 @@ const finalApproveSalesOrder = async (
   if (!salesOrder) throw new Error("Sales order not found");
 
   const isDirectMdApproval =
-  salesOrder.approvalStatus === "pending_admin_review";
+  ["pending_admin_review", "rejected_by_admin"].includes(salesOrder.approvalStatus);
 
 if (
-  !["pending_admin_review", "pending_manager_approval"].includes(
+  !["pending_admin_review", "pending_manager_approval", "rejected_by_admin"].includes(
     salesOrder.approvalStatus
   )
 ) {
   throw new Error("Sales order is not pending MD Sir approval");
 }
 
+  salesOrder.$where = { approvalStatus: salesOrder.approvalStatus };
   salesOrder.managerEmailApproval = salesOrder.managerEmailApproval || {};
 
   salesOrder.approvalStatus = "approved";
@@ -387,10 +388,10 @@ const holdSalesOrderByMd = async (
   if (!salesOrder) throw new Error("Sales order not found");
 
   const isDirectMdHold =
-  salesOrder.approvalStatus === "pending_admin_review";
+  ["pending_admin_review", "rejected_by_admin"].includes(salesOrder.approvalStatus);
 
 if (
-  !["pending_admin_review", "pending_manager_approval"].includes(
+  !["pending_admin_review", "pending_manager_approval", "rejected_by_admin"].includes(
     salesOrder.approvalStatus
   )
 ) {
@@ -401,6 +402,7 @@ if (
     throw new Error("Hold comment is required");
   }
 
+  salesOrder.$where = { approvalStatus: salesOrder.approvalStatus };
   salesOrder.managerEmailApproval = salesOrder.managerEmailApproval || {};
 
   salesOrder.approvalStatus = "rejected_by_manager";

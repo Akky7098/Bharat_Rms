@@ -108,6 +108,9 @@ router.get(
    - updates progress
 ========================================================= */
 
+router.get('/:id/milestones/:milestoneId/quantities', authMiddleware, orderTrackingController.getPartialProgress);
+router.patch('/:id/milestones/:milestoneId/quantities', authMiddleware, orderTrackingController.updatePartialProgress);
+
 router.patch(
   "/:id/milestones/:milestoneId/reverse",
   authMiddleware,

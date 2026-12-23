@@ -1397,6 +1397,8 @@ const updateSalesOrder = async (
       throw new Error("Sales order cannot be edited right now");
     }
 
+    // An edit opened before MD approval must not reopen the approved order.
+    salesOrder.$where = { approvalStatus: salesOrder.approvalStatus, isEditableBySalesPerson: true };
     const preservedCustomerPOFile = salesOrder.customerPOFile;
     const preservedFeasibilityReportFile = salesOrder.feasibilityReportFile;
 
@@ -1470,6 +1472,7 @@ const updateSalesOrder = async (
     });
 
     const updatedOrder = await salesOrder.save();
+    delete updatedOrder.$where;
 
     await safeCreateNotification({
       module: "sales_order",
@@ -1824,7 +1827,7 @@ const approveSalesOrderByManager = async (salesOrderId, loggedInManager) => {
   }
 
   if (
-    !["pending_admin_review", "pending_manager_approval"].includes(
+    !["pending_admin_review", "pending_manager_approval", "rejected_by_admin"].includes(
       salesOrder.approvalStatus
     )
   ) {
@@ -1832,8 +1835,10 @@ const approveSalesOrderByManager = async (salesOrderId, loggedInManager) => {
   }
 
   const wasDirectMdApproval =
-    salesOrder.approvalStatus === "pending_admin_review";
+    ["pending_admin_review", "rejected_by_admin"].includes(salesOrder.approvalStatus);
 
+  // Do not approve a stale held order after the salesperson has resubmitted it.
+  salesOrder.$where = { approvalStatus: salesOrder.approvalStatus };
   salesOrder.approvalHistory.push({
     actionBy: loggedInManager._id,
     role: "manager",
@@ -1932,14 +1937,15 @@ const rejectSalesOrderByManager = async (
     }
 
     if (
-      !["pending_admin_review", "pending_manager_approval"].includes(
+      !["pending_admin_review", "pending_manager_approval", "rejected_by_admin"].includes(
         salesOrder.approvalStatus
       )
     ) {
       throw new Error("Sales order is not pending MD Sir review.");
     }
 
-    const wasDirectMdHold = salesOrder.approvalStatus === "pending_admin_review";
+    const wasDirectMdHold = ["pending_admin_review", "rejected_by_admin"].includes(salesOrder.approvalStatus);
+    salesOrder.$where = { approvalStatus: salesOrder.approvalStatus };
 
     salesOrder.approvalStatus = "rejected_by_manager";
     salesOrder.isEditableBySalesPerson = true;
