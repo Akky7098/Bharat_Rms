@@ -48,7 +48,7 @@ const buildPaymentWhatsappMessages = (dispatch, type, overdueDays, invoices = [d
     const status = late === null ? 'Due date unavailable' : late > 0 ? `${late} days overdue` : late === 0 ? 'Due today' : `Due in ${-late} days`;
     return `*${index + 1}. ${text(row.invoiceNumber)}* — ${status}\nInvoice date: ${date(row.invoiceDate)}\nDue date: ${date(row.revisedPaymentDueDate || row.paymentDueDate)}\nInvoice value: ${money(row.invoiceValue)}\nOutstanding: ${money(row.pendingAmount)}${row.revisedPaymentDueDate ? `\nOriginal due date: ${date(row.paymentDueDate)}` : ''}\nPayment terms: ${text(row.paymentTerms || `${row.paymentDueDays || 0} days`)}`;
   });
-  const footer = `*Payment terms & order continuity*\n${meta.note}\n\nAlready paid? Please share the UTR / bank reference, payment date and invoice allocation with your sales contact.\n\nStatement as of ${date(now)}.\n${contact(dispatch)}\n\n${signature}`;
+  const footer = `*Payment terms & order continuity*\n${meta.note}\n\nAlready paid? Please share the UTR / bank reference, payment date and invoice allocation with your sales contact.\n\nStatement as of ${date(now)}.\n${contact(dispatch)}\n\n${signature}\n*Automated Payment Reminder*`;
   // Keep each invoice together, with bounded messages for large statements.
   const messages = []; let current = introduction;
   for (const card of cards) {

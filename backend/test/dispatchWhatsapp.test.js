@@ -49,6 +49,7 @@ test('all payment stages match email wording and critical uses red warning emoji
     const row = { ...invoice, paymentDueDate: new Date(now - days * 86400000) };
     const message = api.buildPaymentWhatsappMessages(row, type, days, [row], now).join('\n\n');
     assert.ok(message.includes(title));
+    assert.ok(message.endsWith("*Bharat Special Steels Pvt. Ltd.*\n*Automated Payment Reminder*"));
     assert.match(message, /\n\n\*Outstanding invoices\*\n\n/);
     assert.match(message, /Outstanding: ₹1,18,000/);
     if (days === 9) { assert.match(message, /^🔴 🚨/); assert.match(message, /credit facility being blocked, subject to review/); }
