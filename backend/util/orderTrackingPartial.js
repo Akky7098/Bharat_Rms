@@ -2,11 +2,12 @@
 const { extractSalesOrderItems } = require('../services/managementOrderAnalyticsService');
 const round = n => Math.round(n * 1e6) / 1e6;
 const EPS = 1e-6;
+const materialItem = item => !/^\s*(?:\d+[\s.)-]*)*$/.test(String(item.description ?? item.original ?? ''));
 const complete = stage => ['completed', 'skipped'].includes(stage.status) || Boolean(stage.actualDate);
 function parseItems(description) {
   // Historical orders sometimes put several unnumbered material lines on one line.
-  const text = String(description || '').replace(/\s+(?=(?:D\d|M\d|DB\s*-?\s*6|HCHCR|EN\s*\d+[A-Z]*|H\s*-?\s*13|P20|MS|C45|SAE\s*\d+|DIN\s*1\.\d{4})(?:\s*\/\s*[\d.]+)?\s*(?:[-–—]|DIA|\d))/gi, '\n');
-  return extractSalesOrderItems({ sizeGradeQuantityRate: text }).filter(row => !/^(?:MAKE|NOTES?|REMARKS?|PACKING|FREIGHT|GST|TOTAL|SUPPLY\s+SIZE|FINISH(?:ED)?\s+SIZE)\b/i.test(String(row.original).trim())).map((row, index) => {
+  const text = String(description || '').replace(/\s+(?=(?:D\d|M\d|DB\s*-?\s*6|HCHCR|EN\s*\d+[A-Z]*|H\s*-?\s*13|P20|MS|C45|SAE\s*\d+|DIN\s*1\.\d{4})(?:\s*\/\s*[\d.]+)?\s*(?:[-–—Øø⌀Φφ∅]|DIA|\d))/gi, '\n');
+  return extractSalesOrderItems({ sizeGradeQuantityRate: text }).filter(materialItem).filter(row => !/^(?:MAKE|NOTES?|REMARKS?|PACKING|FREIGHT|GST|TOTAL|SUPPLY\s+SIZE|FINISH(?:ED)?\s+SIZE)\b/i.test(String(row.original).trim())).map((row, index) => {
     const original = String(row.original).trim();
     const qtyText = original.split(/@|\bat\s+(?:Rs\.?\s*)?\d/i)[0].replace(/,/g, '');
     const pieces = qtyText.match(/(\d+(?:\.\d+)?)\s*(?:PCS?|PIECES?|NOS?\.?)\b/i);
@@ -28,7 +29,7 @@ function stageRows(tracking, stage) {
   const items = tracking.partialMaterial?.items?.length ? tracking.partialMaterial.items : parseItems(tracking.material?.description);
   const stages = [...tracking.milestones].sort((a,b) => a.sequence - b.sequence);
   const previous = stages[stages.findIndex(s => String(s._id) === String(stage._id)) - 1];
-  return items.map(item => {
+  return items.filter(materialItem).map(item => {
     const completed = item.quantity > 0 ? done(stage, item) : 0;
     const upstream = item.quantity > 0 ? previous ? done(previous, item) : item.quantity : 0;
     return { ...JSON.parse(JSON.stringify(item)), completed, remaining: item.quantity > 0 ? round(item.quantity - completed) : null,
@@ -50,7 +51,8 @@ function applyQuantities(tracking, stage, selections) {
   });
 }
 function recompute(tracking, user, now) {
-  const items = tracking.partialMaterial.items;
+  const items = tracking.partialMaterial.items.filter(materialItem);
+  if (!items.length) throw new Error('No valid material lines found');
   const stages = [...tracking.milestones].sort((a,b) => a.sequence - b.sequence);
   let first;
   let fractions = 0;

@@ -441,10 +441,14 @@ const parseDimensionalWeightKG =
       removeRatePart(
         original
       )
+        .replace(/[Øø⌀Φφ∅]/g, " DIA ")
         .replace(/[–—−]/g, "-")
         .replace(/,/g, "")
         .replace(/\b(\d+(?:\.\d+)?)\s*DIA(?=\s|[:=-]|\d|$)/gi, "DIA $1 ")
         .replace(/(\d)\s*(?:THK?|THICK)\b/gi, "$1 MM")
+        .replace(/(\bDIA(?:METER)?\s*[:=-]?\s*\d+(?:\.\d+)?\s*(?:MM)?\s*X\s*)(\d+(?:\.\d+)?)\s*(?:MTRS?|MET(?:ER|RE)S?)\b/gi,
+          (_, prefix, length) => `${prefix}${Number(length) * 1000} MM`)
+
         .replace(
           /[×*]/g,
           "X"

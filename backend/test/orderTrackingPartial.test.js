@@ -120,3 +120,16 @@ test('missing quantities can be explicitly confirmed but known ordered quantitie
   assert.equal((await service.preview(current._id,'cutting')).items[0].remaining,4900);
   fixture();await assert.rejects(submit('cutting',[{itemId:'item-1',quantity:1}],'request-0001',{confirmItems:[{id:'item-1',quantity:100,unit:'PCS'},{id:'item-2',quantity:1,unit:'PCS'}]}),/cannot be changed/);
 });
+
+test('numbered and unnumbered mass orders contain exactly two material lines',()=>{
+  for (const prefix of ['1. ', '']) {
+    const rows=ledger.parseItems(`${prefix}EN353 - DIA 125 , Qty- 20,000 Kgs at Rs 95.50/kg + 18% Gst ${prefix ? '2. ' : ''}EN 19 - DIA 150 , Qty- 10,000 Kgs at Rs 85/kg +18% Gst`);
+    assert.equal(rows.length,2);
+    assert.deepEqual(rows.map(r=>r.quantity),[20000,10000]);
+  }
+});
+test('stored numbering artifacts are ignored without changing real material IDs',()=>{
+  fixture();
+  current.partialMaterial={items:[{id:'item-1',description:'1.',quantity:0,weightKG:0,unit:'KG'},{id:'item-2',description:'EN353',quantity:20000,weightKG:20000,unit:'KG'}]};
+  assert.deepEqual(ledger.stageRows(current,current.milestones[1]).map(r=>r.id),['item-2']);
+});

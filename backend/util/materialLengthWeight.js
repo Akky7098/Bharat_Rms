@@ -2,7 +2,9 @@
 const roundFactor = 0.000006165;
 const mm = (value, unit) => Number(value) * (/^(?:in|inch|inches|")$/i.test(unit || '') ? 25.4 : /^cm$/i.test(unit || '') ? 10 : 1);
 function materialLengthWeight(text) {
-  const length = text.match(/\b(?:QTY|QUANTITY|TOTAL\s+LENGTH|LENGTH)\s*[:=-]?\s*(\d+(?:\.\d+)?)\s*(MTRS?|MET(?:ER|RE)S?|M)\b/i);
+  text = String(text || "").replace(/[Øø⌀Φφ∅]/g, " DIA ");
+  const length = text.match(/\b(?:QTY|QUANTITY|TOTAL\s+LENGTH|LENGTH)\s*[:=-]?\s*(\d+(?:\.\d+)?)\s*(MTRS?|MET(?:ER|RE)S?|M)\b/i)
+    || text.match(/=\s*(\d+(?:\.\d+)?)\s*(MTRS?|MET(?:ER|RE)S?|M)\b/i);
   if (!length) return null;
   const round = text.match(/(?:\bDIA(?:METER)?\s*[:=-]?\s*|Ø\s*)(\d+(?:\.\d+)?)\s*(MM|CM|INCHES|INCH|IN|")?/i)
     || text.match(/\b(\d+(?:\.\d+)?)\s*(MM|CM|INCHES|INCH|IN|")?\s*DIA\b/i);

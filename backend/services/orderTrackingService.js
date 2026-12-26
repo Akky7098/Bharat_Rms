@@ -2481,7 +2481,8 @@ const getAllOrderTrackings =
       clauses.push({ [steelCategory === "other" ? "$nor" : "$or"]: [{ "material.grade": pattern }, { "material.description": pattern }] });
     }
     if (grade) {
-      const pattern = trackingGradePattern(grade);
+      const selectedGrades = [...new Set(String(grade).split(",").map(value => value.trim()).filter(Boolean))];
+      const pattern = new RegExp(selectedGrades.map(value => trackingGradePattern(value).source).join("|"), "i");
       clauses.push({ $or: [{ "material.grade": pattern }, { "material.description": pattern }] });
     }
     if (mill) {
@@ -2691,9 +2692,23 @@ const getOrderTrackingById =
     // Resolve only the PDF belonging to this tracking record's linked order.
     // Read existing files; never regenerate or modify the Sales Order package.
     const salesOrder = tracking.salesOrderId ? await SalesOrder.findById(tracking.salesOrderId)
-      .select("pdf.fileUrl finalSalesOrderPackage.fileUrl preShipmentInspectionPdf.fileUrl updatedAt").lean() : null;
+      .select("pdf.fileUrl finalSalesOrderPackage.fileUrl preShipmentInspectionPdf.fileUrl updatedAt sizeGradeQuantityRate items orderItems products materials").lean() : null;
     const fileUrl = salesOrder?.pdf?.fileUrl || salesOrder?.finalSalesOrderPackage?.fileUrl || salesOrder?.preShipmentInspectionPdf?.fileUrl;
     tracking.salesOrderPdf = fileUrl ? { fileUrl, updatedAt: salesOrder.updatedAt || null } : null;
+    // Read-only quantities for orders that have never used partial tracking.
+    tracking.parsedMaterialItems = require("../util/orderTrackingPartial").parseItems(tracking.material?.description);
+    const quantityInfo = require("./managementOrderAnalyticsService").getOrderQuantityInfo;
+    const sourceWeight = quantityInfo(salesOrder || {sizeGradeQuantityRate: tracking.material?.description});
+    tracking.orderWeightKG = sourceWeight.fullyParsed && sourceWeight.totalKG > 0 ? sourceWeight.totalKG : null;
+    // Snapshot may contain cleaner material text than an older linked order.
+    if (tracking.orderWeightKG == null) {
+      const snapshotItems = tracking.parsedMaterialItems;
+      if (snapshotItems.length && snapshotItems.every(item => Number.isFinite(item.weightKG) && item.weightKG > 0)) {
+        tracking.orderWeightKG = snapshotItems.reduce((sum,item)=>sum+item.weightKG,0);
+      }
+    }
+
+
 
     return tracking;
   };

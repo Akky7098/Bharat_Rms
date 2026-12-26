@@ -29,3 +29,7 @@ test('supports existing package URL and leaves missing/deleted order unavailable
   salesOrder = null;
   assert.equal((await getOrderTrackingById(id)).salesOrderPdf, null);
 });
+test('untouched detail includes calculated order weight from linked sales material', async () => {
+  salesOrder={sizeGradeQuantityRate:'EN19 - 40 DIA X 5900 MM - 1 PCS @190/kg'};
+  assert.equal((await getOrderTrackingById(id)).orderWeightKG,58.198);
+});

@@ -65,3 +65,21 @@ for (const line of [
 ]) test(`diameter notation: ${line}`, () => {
   assert.equal(parseQuantityToKG(line)?.quantityKG, 58.198);
 });
+
+for (const symbol of ['Ø','ø','⌀','Φ']) test(`diameter symbol ${symbol}`,()=>{
+  assert.equal(parseQuantityToKG(`H13 - ${symbol}40 X 5900 MM - 1 pc @190/kg`)?.quantityKG,58.198);
+  assert.equal(parseQuantityToKG(`H13 - 40${symbol} X 5900 MM - 1 pc @190/kg`)?.quantityKG,58.198);
+});
+
+for (const notation of ['DIA', 'Ø', 'ø', '⌀', 'Φ', 'φ', '∅']) test(`total metre length after equals with ${notation}`,()=>{
+  const text = `1.HCHCR/D3 ${notation}100 MM = 30 MTR--165/Kg + GST Extra`;
+  assert.equal(parseQuantityToKG(text)?.quantityKG,1849.5);
+  const {getOrderQuantityInfo}=require('../services/managementOrderAnalyticsService');
+  assert.equal(getOrderQuantityInfo({sizeGradeQuantityRate:text}).totalKG,1849.5);
+});
+
+test('rough round bar converts metre length per piece without reading rate as weight',()=>{
+ assert.equal(parseQuantityToKG('D2 ROUGH SIZE Ø75 X 5 MTR QTY: 01 NOS @285/kg + Gst').quantityKG,173.391);
+ assert.equal(parseQuantityToKG('D2 ROUGH SIZE 75 DIA X 5 MTR QTY: 02 NOS @285/kg + Gst').quantityKG,346.781);
+ assert.equal(parseQuantityToKG('DIA 56 X 20 length at Rs 77/kg + GST'),null);
+});

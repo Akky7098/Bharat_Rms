@@ -119,3 +119,12 @@ test('returns applied filters so clients can detect an outdated API', async () =
   assert.ok(!gradePattern.test('M2 - 104 X 500'));
   assert.ok(!gradePattern.test('D3 - 225 DIA X 1500'));
 });
+
+test('multiple grades match either selected grade while retaining category', async () => {
+  await service.getAllOrderTrackings({ grade: 'D3,H13', steelCategory: 'tool_and_die_steel' });
+  const pattern = trackingFilter.$and[1].$or[0]['material.grade'];
+  assert.ok(pattern.test('D3 - 225 DIA'));
+  assert.ok(pattern.test('H13 - 40 DIA'));
+  assert.ok(!pattern.test('EN19 - 150 DIA'));
+  assert.ok(trackingFilter.$and[0].$or);
+});
