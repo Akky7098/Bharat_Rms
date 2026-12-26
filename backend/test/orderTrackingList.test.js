@@ -128,3 +128,13 @@ test('multiple grades match either selected grade while retaining category', asy
   assert.ok(!pattern.test('EN19 - 150 DIA'));
   assert.ok(trackingFilter.$and[0].$or);
 });
+
+test('discovers non-catalogue grades in inline numbered sales-order materials', () => {
+  const {extractTrackingGrades, trackingGradePattern} = require('../util/orderTrackingGrade');
+  const text = '1. RCS - 100 X 200 - 1 PCS 2. S60QL - 40 X 200 - 2 PCS 3. XYZ450 - DIA 25 X 1000 - 1 PCS';
+  const grades = extractTrackingGrades([text]);
+  for (const grade of ['RCS', 'S60QL', 'XYZ450']) {
+    assert.ok(grades.includes(grade));
+    assert.ok(trackingGradePattern(grade).test(text));
+  }
+});

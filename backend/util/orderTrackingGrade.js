@@ -7,7 +7,7 @@ const aliases = label => [...new Set([...label.replace(/\([^)]*\)/g, '').split('
 const aliasPattern = value => {
   const grade = canonicalGrade(value);
   const escaped = escape(grade);
-  const flexible = /^DIN1\.\d{4}$/.test(grade) ? `(?:DIN[\\s.-]*)?${escaped.slice(3)}` : escaped.replace(/^(EN|H|DB|DIN|AISI|SAE)(?=\d)/, '$1[\\s-]*');
+  const flexible = /^DIN1\.\d{4}$/.test(grade) ? `(?:DIN[\\s.-]*)?${escaped.slice(3)}` : /^S\d{2,4}QL\d*$/.test(grade) ? escaped.replace(/^S(\d+)(QL)/, 'S[\\s-]*$1[\\s-]*$2') : escaped.replace(/^(EN|H|DB|DIN|AISI|SAE)(?=\d)/, '$1[\\s-]*');
   return `(?:^|[^A-Z0-9${/^(?:DIN|\d)/.test(grade) ? "." : ""}])${flexible}(?=$|[^A-Z0-9.])`;
 };
 const trackingGradePattern = value => {
@@ -30,6 +30,17 @@ const discoverGrades = values => {
   }
   const tokens = text.match(/\b(?:DIN[\s.-]*1\.\d{4}|1\.\d{4}|EN[\s-]*\d{1,3}[A-Z]?|H[\s-]*1[123]|DB[\s-]*6|HCHCR|P20(?:\s*\+\s*(?:NI|HH))?|M(?:2|35|42)|D[23]|C45|MS|SS(?:\s*\d{3}[A-Z]?)?|(?:16|20)MNCR5|42CRMO4|SCM420|S355J2|ST52\.3|SAE\s*\d{4}|AISI\s*\d{4})\b/gi) || [];
   for (const token of tokens) found.add(canonicalGrade(token));
+  // Legacy orders also contain non-catalogue grades, including letter-only RCS
+  // and multiple numbered material entries saved on one line.
+  for (const match of text.matchAll(/\b(?:RCS|S\s*\d{2,4}\s*QL\d*)\b/gi)) {
+    found.add(canonicalGrade(match[0]));
+  }
+  const materialStarts = /(?:^|\n|;|\s\d+\s*[.)]\s*)([A-Z][A-Z0-9.+-]*\d[A-Z0-9.+-]*)(?=\s*(?:[-–—,/]|DIA\b|[Øø⌀Φφ]|\s+\d))/gi;
+  for (const match of text.matchAll(materialStarts)) {
+    if (!/^(?:QTY|DIA|MM|KG|PCS|NOS|RS)/i.test(match[1])) {
+      found.add(canonicalGrade(match[1]));
+    }
+  }
   for (const line of text.split(/\r?\n|;/)) {
     const { grade } = materialGrade({ original: line });
     if (grade) found.add(grade);

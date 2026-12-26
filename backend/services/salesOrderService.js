@@ -1,3 +1,4 @@
+const { trackingGradePattern, buildGradeCatalog, extractTrackingGrades } = require("../util/orderTrackingGrade");
 const { APPROVED_REVENUE_DATE_FIELD, getISTDateRange, getISTRevenuePeriods } = require("../util/revenueDates");
 const { normalizeSteelMill } = require("../util/steelMills");
 const SalesOrder = require("../model/salesOrderModel");
@@ -1131,6 +1132,20 @@ const getAllSalesOrders = async (query, user) => {
       filter.salesPersonId = new mongoose.Types.ObjectId(user.id);
     }
 
+    // Metadata covers every accessible order, independently of active list filters.
+    const gradeScope = { isActive: { $ne: false } };
+    if (user.role !== "admin" && user.role !== "super_admin") {
+      gradeScope.salesPersonId = filter.salesPersonId;
+    }
+    if (query.grade) {
+      const selected = [...new Set((Array.isArray(query.grade) ? query.grade : [query.grade])
+        .flatMap(value => String(value).split(",")).map(value => value.trim()).filter(Boolean))];
+      if (selected.length) {
+        const pattern = new RegExp(selected.map(value => trackingGradePattern(value).source).join("|"), "i");
+        filter.sizeGradeQuantityRate = pattern;
+      }
+    }
+
     if (approvalTab === "approved") {
       filter.approvalStatus = "approved";
     } else if (approvalTab === "pending_rejected") {
@@ -1338,8 +1353,13 @@ const getAllSalesOrders = async (query, user) => {
       },
     ]);
 
+    const materialTexts = await SalesOrder.distinct("sizeGradeQuantityRate", gradeScope);
+    const gradeCatalog = buildGradeCatalog(materialTexts);
+    const grades = extractTrackingGrades(materialTexts);
     return {
       salesOrders,
+      gradeCatalog,
+      grades,
       summary: {
         todayApproved: todayApprovedSummary,
         monthApproved: monthApprovedSummary,

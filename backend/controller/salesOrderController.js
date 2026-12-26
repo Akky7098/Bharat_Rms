@@ -142,6 +142,8 @@ const getAllSalesOrders = async (req, res) => {
       data: result.salesOrders,
       pagination: result.pagination,
       summary: result.summary,
+      gradeCatalog: result.gradeCatalog,
+      grades: result.grades,
     });
   } catch (error) {
     res.status(500).json({

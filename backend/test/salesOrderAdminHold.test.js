@@ -59,3 +59,29 @@ test('an edit opened before MD approval cannot overwrite the final approval',asy
   order.save=async function(){assert.equal(this.$where.approvalStatus,'rejected_by_admin');assert.equal(this.$where.isEditableBySalesPerson,true);throw new Error('Order changed; refresh');};
   await assert.rejects(service.updateSalesOrder('order-id',{poNumber:'STALE'},{_id:'sales-id'}),/Order changed/);
 });
+
+test('sales order grades filter rows, counts and summaries using tracking aliases', async () => {
+  const matches = [];
+  const grades = load('salesOrderService.js', {...quiet,
+    '../model/enquiryModel': {}, './finalApprovalService': final,
+    '../model/salesOrderModel': {
+      countDocuments: async filter => { matches.push(filter); return 1; },
+      aggregate: async pipeline => { matches.push(pipeline[0].$match); return []; },
+      distinct: async scope => { assert.equal(scope.sizeGradeQuantityRate, undefined); assert.equal(scope.companyName, undefined); return ['EN 19 - DIA 25 X 1000 MM - 1 PCS', 'SCM420 - DIA 30 X 500 - 2 PCS']; },
+    },
+  });
+  for (const grade of ['EN19,D3', ['EN19', 'D3']]) {
+    matches.length = 0;
+    const result = await grades.getAllSalesOrders({grade}, {role:'super_admin'});
+    assert.equal(result.pagination.totalRecords, 1);
+    for (const filter of matches) {
+      assert.ok(filter.sizeGradeQuantityRate.test('EN 19 - DIA 25 X 1000'));
+      assert.ok(filter.sizeGradeQuantityRate.test('D3 - 100 DIA X 500'));
+      assert.equal(filter.sizeGradeQuantityRate.test('EN31 - 25 DIA'), false);
+      assert.equal(filter.isActive.$ne, false);
+    }
+    assert.ok(Object.values(result.gradeCatalog).flat().includes('EN19'));
+    assert.ok(result.grades.includes('SCM420'));
+    assert.ok(result.grades.includes('EN19'));
+  }
+});
