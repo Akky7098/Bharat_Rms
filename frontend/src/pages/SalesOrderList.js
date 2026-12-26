@@ -1,3 +1,5 @@
+import OrderTrackingMultiFilter from "./orderTracking/components/OrderTrackingMultiFilter";
+import { getSteelFilterOptions } from "./orderTracking/steelGradeFilters";
 import MobilePageSearch from "../components/MobilePageSearch";
 import { getSalesOrderPeriods } from "../utils/salesOrderPeriods";
 import React, {
@@ -42,6 +44,13 @@ const isSalesPerson = userRole === "user";
   const canViewSalesPersonFilter = isAdmin || isManager;
 
   const [salesOrders, setSalesOrders] = useState([]);
+  const [gradeCatalog, setGradeCatalog] = useState({});
+  const [availableGrades, setAvailableGrades] = useState(null);
+  const gradeOptions = useMemo(() => [...new Set([
+    ...(availableGrades || getSteelFilterOptions(gradeCatalog, "").grades),
+    "RCS", "S60QL", "S690QL",
+  ])].sort().map(value => [value, value]), [gradeCatalog, availableGrades]);
+  const renderGradeFilter = () => <div className="sales-grade-filter"><OrderTrackingMultiFilter value={filters.grade || ""} onChange={grade => setFilters(previous => ({ ...previous, grade, page: 1 }))} options={gradeOptions} allLabel="All grades" singular="grade" plural="grades" label="Grades" /></div>;
   const [salesPersons, setSalesPersons] = useState([]);
   const salesRequest = useRef(0);
   const invalidateSalesRequest = useCallback(() => { salesRequest.current++; }, []);
@@ -187,6 +196,8 @@ const getActionButtonText = () => {
       : response;
 
     setSalesOrders(payload?.salesOrders || payload?.data || []);
+    if (payload?.gradeCatalog) setGradeCatalog(payload.gradeCatalog);
+    if (Array.isArray(payload?.grades)) setAvailableGrades(payload.grades);
 
     setSalesSummary({
   todayApproved: payload?.summary?.todayApproved || {
@@ -1096,6 +1107,7 @@ const renderOrderActions = (order, mode = "desktop") => {
     </div>
 
     <div className="ios-sales-header-actions">
+      {renderGradeFilter()}
       <MobilePageSearch moduleKey="sales-order" value={filters.companyName || ""} onChange={companyName => setFilters(previous => ({ ...previous, companyName, page: 1 }))} suggestions={salesOrders.map(order => order.companyName)} label="Search sales orders" placeholder="Search company name..." />
 
       <button
@@ -1624,6 +1636,8 @@ const renderOrderActions = (order, mode = "desktop") => {
                 disabled={actionSubmitting}
               />
             </div>
+
+            <div className="filter-field"><label>Grade</label>{renderGradeFilter()}</div>
 
             {canViewSalesPersonFilter && (
               <div className="filter-field">

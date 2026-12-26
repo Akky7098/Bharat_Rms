@@ -13,7 +13,8 @@ export default function OrderTrackingMultiFilter({ value = "", onChange, options
     return () => { document.removeEventListener("pointerdown", outside); document.removeEventListener("keydown", escape); };
   }, []);
   const toggle = key => onChange(selected.includes(key) ? selected.filter(item => item !== key).join(",") : [...selected, key].join(","));
-  const visible = options.filter(([, text]) => text.toLowerCase().includes(search.trim().toLowerCase()));
+  const searchText = text => String(text).toLowerCase().replace(label === "Grades" ? /\s+/g : /^\s+|\s+$/g, "");
+  const visible = options.filter(([, text]) => searchText(text).includes(searchText(search)));
   return <details className="ot-status-filter" ref={root}>
     <summary aria-label={`Filter ${label.toLowerCase()}`}>{selected.length ? `${selected.length} ${selected.length === 1 ? singular : plural} selected` : allLabel}<span aria-hidden="true">▾</span></summary>
     <div className="ot-status-filter__menu" role="group" aria-label={label}>

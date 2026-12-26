@@ -74,3 +74,27 @@ test('salesperson retains edit access to an admin-held order', async () => {
   expect((await screen.findAllByRole('button', { name: 'Edit', exact: true })).length).toBeGreaterThan(0);
   expect(screen.queryByRole('button', { name: 'Approve', exact: true })).not.toBeInTheDocument();
 });
+
+test('grade checkbox selection is sent to the server and resets pagination', async () => {
+  render(<SalesOrderList />);
+  await waitFor(() => expect(getAllSalesOrders).toHaveBeenCalled());
+  fireEvent.click(screen.getAllByRole('checkbox', { name: 'EN19' })[0]);
+  await waitFor(() => expect(getAllSalesOrders).toHaveBeenLastCalledWith(expect.objectContaining({ grade: 'EN19', page: 1 })));
+});
+
+ test('grade menu uses API grades from all orders and sends selection', async () => {
+  getAllSalesOrders.mockResolvedValue({data: [], grades: ['SCM420', 'EN19'], pagination: {totalRecords: 0}});
+  render(<SalesOrderList />);
+  const grade = (await screen.findAllByRole('checkbox', {name: 'SCM420'}))[0];
+  expect(screen.queryByRole('checkbox', {name: '16MnCr5'})).not.toBeInTheDocument();
+  fireEvent.click(grade);
+  await waitFor(() => expect(getAllSalesOrders).toHaveBeenLastCalledWith(expect.objectContaining({grade: 'SCM420', page: 1})));
+ });
+
+test('fallback grades include RCS and S690QL with space-insensitive search', async () => {
+  render(<SalesOrderList />);
+  await waitFor(() => expect(getAllSalesOrders).toHaveBeenCalled());
+  expect(screen.getAllByRole('checkbox', { name: 'RCS', exact: true }).length).toBeGreaterThan(0);
+  fireEvent.change(screen.getAllByRole('searchbox', { name: 'Search grades' })[0], { target: { value: 's690 ql' } });
+  expect(screen.getAllByRole('checkbox', { name: 'S690QL', exact: true }).length).toBeGreaterThan(0);
+});

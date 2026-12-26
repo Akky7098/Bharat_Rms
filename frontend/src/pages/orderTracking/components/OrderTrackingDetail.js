@@ -1,7 +1,7 @@
 import {getTrackingQuantities} from "../../../services/orderTrackingService";
 import StageQuantityCard from "./StageQuantityCard";
 import {hasPartialProgress, headerWeightSummary, quantityText} from "../partialProgress";
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { saveReport } from "../../../services/reportExportService";
 import { buildTrackingDetailReport } from "../orderTrackingDetailReport";
 
@@ -62,6 +62,25 @@ const OrderTrackingDetail = ({
   const [downloadingPdf, setDownloadingPdf] = useState(false);
   const [downloadError, setDownloadError] = useState("");
   const [previewWeight, setPreviewWeight] = useState(null);
+  const heroRef = useRef(null);
+  const [compactHeader, setCompactHeader] = useState(false);
+  useEffect(() => {
+    const hero = heroRef.current;
+    if (!hero) return;
+    let scroller = hero.parentElement;
+    while (scroller && !/(auto|scroll)/.test(getComputedStyle(scroller).overflowY)) scroller = scroller.parentElement;
+    const target = scroller || window;
+    // Hysteresis avoids oscillation when the header's height changes.
+    const collapseAt = Math.max(180, hero.offsetHeight + 40);
+    const update = () => {
+      const top = scroller ? scroller.scrollTop : window.scrollY;
+      setCompactHeader(current => top <= 24 ? false : top >= collapseAt ? true : current);
+    };
+    setCompactHeader(false);
+    update();
+    target.addEventListener("scroll", update, { passive: true });
+    return () => target.removeEventListener("scroll", update);
+  }, [tracking?._id, loading]);
   useEffect(() => {
     let live = true;
     setPreviewWeight(null);
@@ -130,7 +149,7 @@ const OrderTrackingDetail = ({
     <div className="ot-detail">
       {downloadError && <div className="ot-alert ot-alert--error" role="alert">{downloadError}</div>}
 
-      <section className="ot-detail-hero">
+      <section ref={heroRef} className={`ot-detail-hero${compactHeader ? " ot-detail-hero--compact" : ""}`}>
       <header className="ot-detail-nav">
         <button
           type="button"

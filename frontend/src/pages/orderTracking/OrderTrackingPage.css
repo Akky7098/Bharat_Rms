@@ -9988,3 +9988,39 @@ button.ot-journey-node::-moz-focus-inner {
 .ot-multi-filter__actions { display: flex; gap: 6px; margin-top: 6px; }
 .ot-status-filter__menu .ot-multi-filter__actions button { flex: 1; padding: 8px; min-height: 36px; font-size: 12px; }
 .ot-multi-filter__empty { padding: 8px; color: #64748b; }
+
+/* Compact pinned header while reading the order journey. */
+.ot-detail > .ot-detail-hero.ot-detail-hero--compact { padding:5px 10px !important; gap:4px 8px !important; border-radius:0 0 18px 18px !important; box-shadow:0 5px 18px #173c5520; }
+.ot-detail-hero--compact .ot-detail-hero__meta,
+.ot-detail-hero--compact .ot-health-card,
+.ot-detail-hero--compact .ot-sales-owner small,
+.ot-detail-hero--compact .ot-sales-owner__avatar,
+.ot-detail-hero--compact .ot-current-banner__icon,
+.ot-detail-hero--compact .ot-current-banner__content small { display:none !important; }
+.ot-detail > .ot-detail-hero--compact h1 { font-size:clamp(13px,1vw,16px) !important; margin:2px 0 0 !important; line-height:1.2 !important; }
+.ot-detail-hero--compact .ot-detail-hero__badges { gap:5px !important; }
+.ot-detail-hero--compact .ot-detail-hero__badges > span { font-size:10px !important; padding:3px 7px !important; }
+.ot-detail-hero--compact > .ot-current-banner { grid-template-columns:minmax(100px,1fr) minmax(100px,1fr) minmax(200px,1.5fr) auto !important; padding:4px 7px !important; gap:7px !important; }
+.ot-detail-hero--compact .ot-current-banner__content strong { font-size:12px !important; }
+.ot-detail-hero--compact .ot-current-banner__progress strong { font-size:17px !important; }
+.ot-detail-hero--compact .ot-sales-owner { padding:3px 6px !important; }
+.ot-detail-hero--compact .ot-header-quantities > div { padding:4px 8px !important; font-size:10px !important; }
+.ot-detail-hero--compact .ot-header-quantities strong { font-size:14px !important; margin-top:0 !important; }
+.ot-detail-hero--compact > .ot-detail-nav { padding-bottom:3px !important; }
+.ot-detail-hero--compact > .ot-detail-nav button { min-height:30px !important; padding:5px 10px !important; font-size:12px !important; }
+@media(max-width:900px) {
+ .ot-detail > .ot-detail-hero.ot-detail-hero--compact { padding:5px 8px !important; }
+ .ot-detail-hero--compact > .ot-current-banner { grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto !important; gap:5px 8px !important; }
+ .ot-detail-hero--compact .ot-header-quantities { gap:6px !important; }
+ .ot-detail-hero--compact .ot-sales-owner strong { font-size:12px !important; }
+}
+
+.ot-detail > .ot-detail-hero--compact { grid-template-columns:minmax(0,1fr) !important; }
+.ot-detail-hero--compact .ot-current-banner__content span,
+.ot-detail-hero--compact .ot-sales-owner span,
+.ot-detail-hero--compact .ot-current-banner__progress small { font-size:9px !important; letter-spacing:.04em; }
+.ot-detail-hero--compact .ot-sales-owner strong { font-size:12px !important; }
+.ot-detail-hero--compact > .ot-detail-nav { min-height:0 !important; }
+.ot-detail-hero--compact > .ot-detail-nav .ot-back,
+.ot-detail-hero--compact > .ot-detail-nav .ot-btn { min-height:32px !important; padding:4px 9px !important; font-size:11px !important; }
+.ot-detail-hero--compact .ot-detail-hero__main { min-width:0; }
