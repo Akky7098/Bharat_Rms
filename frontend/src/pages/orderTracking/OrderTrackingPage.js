@@ -1,5 +1,6 @@
 import { getProductConfig } from "../../services/enquiryForm";
 import { getSteelFilterOptions, mergeSteelCatalog } from "./steelGradeFilters";
+import OrderTrackingMultiFilter from "./components/OrderTrackingMultiFilter";
 import OrderTrackingStatusFilter from "./components/OrderTrackingStatusFilter";
 import ModuleDownload, { useModuleReport } from "../../components/ModuleDownload";
 import { fetchAllReportRows } from "../../services/reportExportService";
@@ -1084,10 +1085,7 @@ const OrderTrackingPage = ({
             <option value="">All steel categories</option>
             {steelCategories.map(value => <option key={value} value={value}>{value.replaceAll("_", " ").replace(/\b\w/g, letter => letter.toUpperCase())}</option>)}
           </select>
-          <select aria-label="Grade" value={grade} onChange={event => { setGrade(event.target.value); setPage(1); }}>
-            <option value="">All grades</option>
-            {grades.map(value => <option key={value} value={value}>{value}</option>)}
-          </select>
+          <OrderTrackingMultiFilter value={grade} onChange={value => { setGrade(value); setPage(1); }} options={grades.map(value => [value, value])} allLabel="All grades" singular="grade" plural="grades" label="Grades" />
           <label className="ot-date-filter">From (order / approval)<input type="date" value={fromDate} max={toDate || undefined} onChange={event => { setFromDate(event.target.value); setPage(1); }} /></label>
           <label className="ot-date-filter">To<input type="date" value={toDate} min={fromDate || undefined} onChange={event => { setToDate(event.target.value); setPage(1); }} /></label>
           <button type="button" className="ot-btn ot-btn--secondary" onClick={() => { setMill(""); setSteelCategory(""); setGrade(""); setFromDate(""); setToDate(""); setStatus(""); setOrderType(""); setProcessType(""); setSearch(""); setPage(1); }}>Clear filters</button>

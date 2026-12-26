@@ -9916,3 +9916,75 @@ button.ot-journey-node::-moz-focus-inner {
 .ot-partial-totals small { grid-column: 1 / -1; }
 .ot-partial-confirm { display: flex; align-items: center; gap: 8px; margin: 16px 0; font-size: 13px; }
 @media(max-width:600px) { .ot-partial-dialog header,.ot-partial-dialog footer,.ot-partial-dialog__body { padding: 14px; } .ot-partial-dialog footer { flex-wrap: wrap; } .ot-partial-dialog footer button { flex: 1 1 130px; } .ot-partial-detail-row { grid-template-columns: 1fr; } .ot-partial-btn { min-height: 44px; } }
+
+/* Quantity validation and compact stage balances. */
+.ot-partial-error { color: #b42318; font-weight: 600; margin: 0; }
+.ot-partial-error:empty { display: none; }
+.ot-partial-dialog input[aria-invalid="true"] { border: 2px solid #d92d20; background: #fff5f4; }
+.ot-partial-item__numbers { grid-template-columns: repeat(3,minmax(0,1fr)); gap: 8px; }
+.ot-partial-dialog header { background: linear-gradient(115deg,#16364c,#246674); color: #fff; }
+.ot-partial-dialog header h2 { color: #fff; }
+.ot-partial-dialog footer { position: sticky; bottom: 0; border-top: 1px solid #e2e8f0; }
+.ot-stage-quantities { background: #fff; border: 1px solid #dce5ef; border-radius: 20px; padding: 18px; }
+.ot-stage-quantities h3 { margin: 0 0 12px; color: #173c55; font-size: 18px; }
+.ot-stage-quantities__stage { border-left: 3px solid #246674; padding: 0 0 0 10px; margin-bottom: 15px; }
+.ot-stage-quantities h4 { margin: 0 0 7px; font-size: 14px; }
+.ot-stage-quantities__stage > div { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8px; }
+.ot-stage-quantities__stage span { border-radius: 10px; padding: 9px; font-size: 11px; }
+.ot-stage-quantities strong { display: block; font-size: 15px; margin-top: 4px; overflow-wrap: anywhere; }
+.ot-stage-quantities__ready { background: #eaf8ef; color: #146c3c; }
+.ot-stage-quantities__balance { background: #fff0ef; color: #b42318; }
+.ot-stage-quantities small { color: #64748b; font-size: 11px; }
+
+.ot-stage-quantities > h3 { margin-top: 5px; }
+.ot-stage-quantities .ot-stage-quantities__stage { border: 0; padding: 0; margin: 0 0 10px; }
+.ot-stage-quantities .ot-stage-quantities__stage span { padding: 15px 12px; font-size: 13px; font-weight: 600; }
+.ot-stage-quantities .ot-stage-quantities__ready { background: linear-gradient(120deg,#11603c,#198754); color: #fff; }
+.ot-stage-quantities .ot-stage-quantities__balance { background: linear-gradient(120deg,#962c32,#c43e44); color: #fff; }
+.ot-stage-quantities .ot-stage-quantities__stage strong { font-size: 20px; }
+
+/* Current stage stays visible in the module's own scroll container. */
+.ot-detail > .ot-current-banner { position: sticky; top: 0; z-index: 25; margin: 10px 0; background: #fff; box-shadow: 0 5px 18px #173c5514; grid-template-columns: auto minmax(0,1fr) minmax(240px,420px) auto; }
+.ot-header-quantities { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 10px; }
+.ot-header-quantities > div { padding: 10px 14px; border-radius: 12px; color: #fff; font-size: 12px; font-weight: 600; }
+.ot-header-quantities strong { display: block; font-size: 19px; margin-top: 3px; overflow-wrap: anywhere; }
+.ot-header-quantities__ready { background: linear-gradient(115deg,#11603c,#198754); }
+.ot-header-quantities__left { background: linear-gradient(115deg,#962c32,#c43e44); }
+@media(max-width:600px) {
+ .ot-detail > .ot-current-banner { grid-template-columns: auto minmax(0,1fr) auto; gap: 8px; padding: 10px; }
+ .ot-header-quantities { grid-column: 1 / -1; grid-row: 2; gap: 8px; }
+ .ot-header-quantities strong { font-size: 17px; }
+ .ot-header-quantities > div { padding: 8px 11px; }
+}
+
+/* One compact pinned order header; the sidebar remains independent. */
+.ot-detail > .ot-detail-hero { position: sticky; top: 0; z-index: 25; padding: 14px 18px; gap: 10px 16px; box-shadow: 0 6px 20px #173c5515; }
+.ot-detail > .ot-detail-hero h1 { font-size: clamp(18px,1.7vw,28px); line-height: 1.15; margin: 8px 0; }
+.ot-detail > .ot-detail-hero .ot-health-card { padding: 10px 14px; max-width: 250px; }
+.ot-detail-hero > .ot-current-banner { grid-template-columns: minmax(150px,1fr) auto minmax(140px,1fr) minmax(220px,1.5fr) auto; margin: 0; padding: 10px 12px; }
+.ot-detail-hero .ot-sales-owner { margin: 0; padding: 7px 10px; max-width: 100%; min-width: 0; }
+.ot-detail-hero .ot-sales-owner small { overflow-wrap: anywhere; }
+@media(max-width:900px) {
+ .ot-detail > .ot-detail-hero { padding: 10px; grid-template-columns: minmax(0,1fr); gap: 8px; }
+ .ot-detail > .ot-detail-hero .ot-health-card { display: flex; align-items: center; gap: 8px; max-width: none; padding: 6px 10px; }
+ .ot-detail > .ot-detail-hero .ot-health-card strong { font-size: 14px; }
+ .ot-detail > .ot-detail-hero .ot-health-card small { font-size: 10px; }
+ .ot-detail-hero > .ot-current-banner { grid-template-columns: minmax(0,1fr) minmax(0,1fr) auto; gap: 8px; }
+ .ot-detail-hero .ot-current-banner__icon { display: none; }
+ .ot-detail-hero .ot-header-quantities { grid-column: 1 / -1; grid-row: 2; }
+ .ot-detail-hero .ot-current-banner__content small { font-size: 10px; }
+ .ot-detail-hero .ot-sales-owner__avatar { display: none; }
+}
+
+/* Navigation belongs to the same pinned order header. */
+.ot-detail-hero > .ot-detail-nav { grid-column: 1 / -1; margin: 0 !important; padding: 0 0 9px !important; border-radius: 0 !important; background: none !important; box-shadow: none !important; border-bottom: 1px solid #dce5ef; }
+.ot-detail-hero > .ot-detail-nav .ot-back,
+.ot-detail-hero > .ot-detail-nav .ot-btn { background: #24495e !important; color: #fff !important; min-height: 36px; padding: 8px 13px; }
+
+/* Searchable grade/status menus; controls remain visible while browsing. */
+.ot-status-filter[open] { z-index: 60; }
+.ot-multi-filter__tools { position: sticky; top: -6px; z-index: 1; padding: 6px 0; background: #fff; }
+.ot-status-filter__menu .ot-multi-filter__tools input[type="search"] { width: 100%; min-width: 0; min-height: 40px; padding: 9px 10px; border: 1px solid #cbd5e1; border-radius: 8px; color: #253441; background: #fff; font-size: 16px; box-sizing: border-box; }
+.ot-multi-filter__actions { display: flex; gap: 6px; margin-top: 6px; }
+.ot-status-filter__menu .ot-multi-filter__actions button { flex: 1; padding: 8px; min-height: 36px; font-size: 12px; }
+.ot-multi-filter__empty { padding: 8px; color: #64748b; }

@@ -20,3 +20,16 @@ test('keeps several status checkboxes selected and can clear them', () => {
   expect(screen.getByLabelText('All Statuses', { selector: 'input' })).toBeChecked();
   expect(screen.getByLabelText('Machining')).not.toBeChecked();
 });
+
+test('search keeps selections and select all includes hidden statuses', () => {
+  render(<Filter />);
+  fireEvent.click(screen.getByLabelText('Cutting'));
+  fireEvent.change(screen.getByLabelText('Search statuses'), { target: { value: 'machin' } });
+  expect(screen.queryByLabelText('Cutting')).not.toBeInTheDocument();
+  fireEvent.click(screen.getByLabelText('Machining'));
+  expect(screen.getByText('2 statuses selected')).toBeInTheDocument();
+  fireEvent.click(screen.getByText('Select all'));
+  expect(screen.getByText('23 statuses selected')).toBeInTheDocument();
+  fireEvent.click(screen.getByText('Clear all'));
+  expect(screen.getByLabelText('Machining')).not.toBeChecked();
+});

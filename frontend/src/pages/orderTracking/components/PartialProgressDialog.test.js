@@ -26,6 +26,9 @@ test('all eligible pieces selects two and invalid quantities cannot be submitted
   fireEvent.click(screen.getByLabelText('I have checked all material lines and ordered quantities.'));
   fireEvent.change(screen.getByLabelText('Complete quantity 1'),{target:{value:'3'}});
   expect(screen.getByRole('button',{name:'Confirm completed quantity'})).toBeDisabled();
+  expect(screen.getByRole('alert')).toHaveTextContent('Quantity exceeds the eligible balance');
+  expect(screen.getByLabelText('Complete quantity 1')).toHaveAttribute('aria-invalid','true');
+  expect(screen.getByText('Correct the highlighted quantities to see weight totals.')).toBeInTheDocument();
   fireEvent.change(screen.getByLabelText('Complete quantity 1'),{target:{value:'0.5'}});
   expect(screen.getByRole('button',{name:'Confirm completed quantity'})).toBeDisabled();
 });

@@ -1,5 +1,7 @@
-import {hasPartialProgress} from "../partialProgress";
-import React, { useState } from "react";
+import {getTrackingQuantities} from "../../../services/orderTrackingService";
+import StageQuantityCard from "./StageQuantityCard";
+import {hasPartialProgress, headerWeightSummary, quantityText} from "../partialProgress";
+import React, { useEffect, useState } from "react";
 import { saveReport } from "../../../services/reportExportService";
 import { buildTrackingDetailReport } from "../orderTrackingDetailReport";
 
@@ -59,6 +61,20 @@ const OrderTrackingDetail = ({
 }) => {
   const [downloadingPdf, setDownloadingPdf] = useState(false);
   const [downloadError, setDownloadError] = useState("");
+  const [previewWeight, setPreviewWeight] = useState(null);
+  useEffect(() => {
+    let live = true;
+    setPreviewWeight(null);
+    if (!tracking || tracking.partialMaterial?.items?.length || tracking.parsedMaterialItems?.length) return;
+    const stage = getCurrentMilestone(tracking);
+    if (!stage?._id || stage.code === 'planning' || stage.status === 'skipped') return;
+    // Compatibility with deployed detail APIs that do not yet include parsed weights.
+    getTrackingQuantities(tracking._id, stage._id).then(result => {
+      if (live) setPreviewWeight({trackingId:tracking._id,stageId:stage._id,items:result.items});
+    }).catch(() => {});
+    return () => { live = false; };
+  }, [tracking]);
+
   const downloadPdf = async () => {
     if (!tracking || downloadingPdf) return;
     setDownloadingPdf(true);
@@ -108,8 +124,13 @@ const OrderTrackingDetail = ({
       tracking
     );
 
+  const headerWeight = headerWeightSummary(previewWeight?.trackingId === tracking._id && previewWeight?.stageId === currentMilestone?._id ? {...tracking,parsedMaterialItems:previewWeight.items} : tracking, currentMilestone);
+
   return (
     <div className="ot-detail">
+      {downloadError && <div className="ot-alert ot-alert--error" role="alert">{downloadError}</div>}
+
+      <section className="ot-detail-hero">
       <header className="ot-detail-nav">
         <button
           type="button"
@@ -139,9 +160,7 @@ const OrderTrackingDetail = ({
         </button>
         </div>
       </header>
-      {downloadError && <div className="ot-alert ot-alert--error" role="alert">{downloadError}</div>}
 
-      <section className="ot-detail-hero">
         <div className="ot-detail-hero__main">
           <div className="ot-detail-hero__badges">
             <span className="ot-track-number">
@@ -216,6 +235,26 @@ const OrderTrackingDetail = ({
             </span>
           </div>
 
+
+        </div>
+
+        <div
+          className={`ot-health-card ${health.className}`}
+        >
+          <span>
+            ORDER HEALTH
+          </span>
+
+          <strong>
+            {health.label}
+          </strong>
+
+          <small>
+            {health.description}
+          </small>
+        </div>
+
+        <div className="ot-current-banner">
           <div className="ot-sales-owner">
             <div className="ot-sales-owner__avatar">
               <UserRound size={15} />
@@ -238,25 +277,6 @@ const OrderTrackingDetail = ({
               ) : null}
             </div>
           </div>
-        </div>
-
-        <div
-          className={`ot-health-card ${health.className}`}
-        >
-          <span>
-            ORDER HEALTH
-          </span>
-
-          <strong>
-            {health.label}
-          </strong>
-
-          <small>
-            {health.description}
-          </small>
-        </div>
-
-        <div className="ot-current-banner">
           <div className="ot-current-banner__icon">
             <Route size={22} />
           </div>
@@ -281,6 +301,10 @@ const OrderTrackingDetail = ({
             </small>
           </div>
 
+          <div className="ot-header-quantities" aria-label="Current stage quantities">
+            <div className="ot-header-quantities__ready">Ready<strong>{headerWeight ? `${quantityText(headerWeight.completed)} KG` : !(currentMilestone?.partialEntries || []).some(entry=>!entry.reversed) && !currentMilestone?.actualDate ? '0 KG' : 'Weight unavailable'}</strong></div>
+            <div className="ot-header-quantities__left">Left<strong>{headerWeight ? `${quantityText(headerWeight.remaining)} KG` : 'Weight unavailable'}</strong></div>
+          </div>
           <div className="ot-current-banner__progress">
             <strong>
               {tracking.progressPercentage ||
@@ -293,6 +317,7 @@ const OrderTrackingDetail = ({
             </span>
           </div>
         </div>
+
       </section>
 
       <OrderTrackingJourneyStrip
@@ -372,6 +397,7 @@ const OrderTrackingDetail = ({
             tracking={tracking}
           />
 
+          <StageQuantityCard tracking={tracking} />
           <OrderTrackingTransportCard
             tracking={tracking}
             onUpdated={onUpdated}
