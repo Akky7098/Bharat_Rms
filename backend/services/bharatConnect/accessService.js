@@ -41,17 +41,7 @@ function requireActor(req) {
     );
   }
 
-  if (
-    !["user", "admin", "super_admin"]
-      .includes(req.user.role)
-  ) {
-    throw serviceError(
-      403,
-      "ACCESS_DENIED",
-      "Access denied"
-    );
-  }
-
+  requireSuperAdmin(req.user);
   return req.user;
 }
 

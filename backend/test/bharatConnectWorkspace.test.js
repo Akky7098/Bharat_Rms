@@ -155,7 +155,7 @@ test('ERP review persistence precedes checkpoint; a failed review write never ad
   assert.deepEqual(calls, ['review']);
 });
 
-test('RMS current sessions retain owner scope and Super Admin business access', async () => {
+test('Bharat Connect requires Super Admin and retains mailbox filters', async () => {
   let filter;
   const api = load('accessService', {
     './config': { config: { enabled: true } }, './helpers': helpers,
@@ -166,7 +166,13 @@ test('RMS current sessions retain owner scope and Super Admin business access', 
   }, { JWT_SECRET: 'x'.repeat(40) });
   const user = { _id: 'owner', role: 'user' };
   assert.throws(() => api.requireActor({ user }), { code: 'SECURE_SESSION_REQUIRED' });
-  assert.equal(api.requireActor({ user, auth: { tokenSource: 'current' } }), user);
+  const auth = { tokenSource: 'current' };
+  for (const role of ['user', 'admin']) {
+    assert.throws(() => api.requireActor({ user: { ...user, role }, auth }),
+      { statusCode: 403, code: 'SUPER_ADMIN_REQUIRED' });
+  }
+  const superAdmin = { ...user, role: 'super_admin' };
+  assert.equal(api.requireActor({ user: superAdmin, auth }), superAdmin);
   await api.getMailboxFilter(user);
   assert.equal(filter.userId, 'owner');
   await assert.rejects(api.getMailboxFilter(user, 'all_customers'), { statusCode: 403 });
