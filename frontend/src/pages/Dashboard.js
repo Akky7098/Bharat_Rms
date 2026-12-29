@@ -147,7 +147,7 @@ const isSuperAdmin =
         oauthQuery.has("error")
       );
 
-    if (isBharatConnectOAuthCallback) {
+    if (isSuperAdmin && isBharatConnectOAuthCallback) {
       return "bharatConnect";
     }
 
@@ -181,7 +181,7 @@ const isSuperAdmin =
         return "dashboardHome";
       }
 
-      if (hash === "bharat-connect") {
+      if (isSuperAdmin && hash === "bharat-connect") {
         return "bharatConnect";
       }
 
@@ -352,7 +352,7 @@ if (
         "Business overview",
     },
 
-    {
+    ...(isSuperAdmin ? [{
       key:
         "bharatConnect",
 
@@ -364,7 +364,7 @@ if (
 
       desc:
         "Customer communication & sales intelligence",
-    },
+    }] : []),
 
     {
       key:
@@ -726,8 +726,7 @@ if (isBharatConnectOAuthCallback) {
   ) => {
 
     if (
-      moduleKey ===
-        "managementAnalysis" &&
+      ["managementAnalysis", "bharatConnect"].includes(moduleKey) &&
       !isSuperAdmin
     ) {
       return;
@@ -912,12 +911,11 @@ if (isBharatConnectOAuthCallback) {
   ) => {
 
     /* =====================================================
-       MANAGEMENT ANALYSIS SECURITY GUARD
+       SUPER ADMIN MODULES
     ===================================================== */
 
     if (
-      key ===
-        "managementAnalysis" &&
+      ["managementAnalysis", "bharatConnect"].includes(key) &&
       !isSuperAdmin
     ) {
       setActive(
@@ -1508,7 +1506,7 @@ if (isBharatConnectOAuthCallback) {
               BHARAT CONNECT
           ================================================= */}
 
-          {active === "bharatConnect" && (
+          {isSuperAdmin && active === "bharatConnect" && (
             <ConnectBoundary>
               <React.Suspense fallback={<p>Loading Bharat Connect…</p>}>
                 <BharatConnectPage user={user} goDashboardHome={goDashboardModules} />
