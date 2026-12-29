@@ -130,12 +130,13 @@ app.set(
    CORS
 ========================================================= */
 
-app.use(
-  (
-    req,
-    res,
-    next
-  ) => {
+const isConnectRequest = req => process.env.NODE_ENV === "production" &&
+  process.env.BHARAT_CONNECT_ENABLED === "true" &&
+  /^\/api\/bharat-connect(?:\/|$)/i.test(req.path);
+
+app.use((req, res, next) => {
+    if (isConnectRequest(req)) return next();
+
     res.header(
       "Access-Control-Allow-Origin",
       "*"
@@ -161,11 +162,22 @@ app.use(
     }
 
     return next();
-  }
-);
+});
 
-app.use(
-  cors()
+const generalCors = cors();
+const connectCors = cors({
+  origin(origin, done) {
+    try {
+      const { redirectUri } = require("./services/bharatConnect/config").getGoogleConfig();
+      done(null, new URL(redirectUri).origin);
+    } catch {
+      done(null, false);
+    }
+  },
+  allowedHeaders: ["Content-Type", "Authorization"],
+});
+app.use((req, res, next) =>
+  (isConnectRequest(req) ? connectCors : generalCors)(req, res, next)
 );
 
 
@@ -829,6 +841,29 @@ app.use(
 
 
 /* =========================================================
+   BHARAT CONNECT
+========================================================= */
+
+if (process.env.BHARAT_CONNECT_ENABLED === "true") {
+  try {
+    app.use("/api/bharat-connect", require("./routes/bharatConnectRoutes"));
+  } catch {
+    console.error("Bharat Connect API unavailable");
+    app.use("/api/bharat-connect", (req, res) => res.status(503).json({
+      success: false,
+      code: "BHARAT_CONNECT_UNAVAILABLE",
+      message: "Bharat Connect is currently unavailable",
+    }));
+  }
+} else {
+  app.use("/api/bharat-connect", (req, res) => res.status(503).json({
+    success: false,
+    code: "BHARAT_CONNECT_DISABLED",
+    message: "Bharat Connect is currently disabled",
+  }));
+}
+
+/* =========================================================
    API 404
 
    IMPORTANT:
@@ -857,7 +892,6 @@ app.use(
       });
   }
 );
-
 
 /* =========================================================
    GLOBAL ERROR HANDLER

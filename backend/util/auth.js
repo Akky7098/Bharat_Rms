@@ -295,6 +295,7 @@ const protect = async (
      */
 
     req.auth = {
+      expiresAt: decoded.exp * 1000,
       tokenSource:
         source,
     };

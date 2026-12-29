@@ -1,3 +1,4 @@
+
 require("dotenv").config();
 
 const http = require("http");
@@ -32,6 +33,12 @@ const startWhatsappHealthCron = require("./cron/whatsappHealthCron");
 
 const startSalesOrderApprovalReminderCron =
   require("./cron/salesOrderApprovalReminderCron");
+
+/* =========================================================
+   BHARAT CONNECT BACKGROUND JOBS
+========================================================= */
+
+let stopBharatConnectCron;
 
 const app = require("./app");
 const connectDB = require("./db");
@@ -85,6 +92,19 @@ const shutdown = (signal) => {
   console.log(
     `${signal} received. Shutting down backend gracefully...`
   );
+
+  /* =====================================================
+     STOP BHARAT CONNECT BACKGROUND JOBS
+  ===================================================== */
+
+  try {
+    stopBharatConnectCron?.();
+  } catch (error) {
+    console.error(
+      "BHARAT CONNECT SHUTDOWN FAILED =>",
+      error.message
+    );
+  }
 
   /*
    * If the HTTP server was never created or is not
@@ -366,6 +386,26 @@ const startApp = async () => {
           =============================================== */
 
           startWhatsappHealthCron();
+
+          /* ===============================================
+             BHARAT CONNECT BACKGROUND JOBS
+
+             Independent feature flag.
+             Failure must not stop existing ERP jobs.
+          =============================================== */
+
+          if (process.env.BHARAT_CONNECT_ENABLED === "true" &&
+              (process.env.BHARAT_CONNECT_ERP_SYNC_ENABLED === "true" ||
+               process.env.BHARAT_CONNECT_SEND_ENABLED === "true" ||
+               process.env.BHARAT_CONNECT_EMBEDDED_SYNC_ENABLED === "true")) {
+            try {
+              const start = require("./cron/bharatConnectCron");
+              stopBharatConnectCron = start.stopBharatConnectCron;
+              start();
+            } catch {
+              console.error("Bharat Connect scheduler unavailable");
+            }
+          }
 
           console.log(
             "All enabled background jobs started."
