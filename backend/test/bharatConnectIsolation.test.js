@@ -15,6 +15,11 @@ function boot(mode) {
   process.env.WEB_PUSH_PRIVATE_KEY = keys.privateKey;
   require('mongoose').connect = () => { throw Error('database forbidden'); };
   if (mode !== 'absent') process.env.BHARAT_CONNECT_ENABLED = 'true';
+  const dashboard = 'https://dashboard.bharatspecialsteels.com';
+  if (mode === 'cors') Object.assign(process.env, {
+    BHARAT_CONNECT_GOOGLE_CLIENT_ID: 'test', BHARAT_CONNECT_GOOGLE_CLIENT_SECRET: 'test',
+    BHARAT_CONNECT_GOOGLE_REDIRECT_URI: dashboard + '/dashboard',
+  });
   if (mode === 'cron failure') process.env.BHARAT_CONNECT_ERP_SYNC_ENABLED = 'true';
   Module._load = function (name, parent, main) {
     if (/bharatConnect/i.test(name)) imports.push(name);
@@ -48,6 +53,29 @@ function boot(mode) {
           assert.deepEqual(imports, []);
           assert.equal((await connect.json()).code, 'BHARAT_CONNECT_DISABLED');
         }
+        if (mode === 'cors') {
+          const local = 'http://localhost:3000';
+          for (const enabled of [false, true]) {
+            if (enabled) process.env.CORS_ALLOW_LOCALHOST = 'true';
+            for (const origin of [dashboard, local, 'http://localhost:3001', dashboard + '.evil.test', 'null']) {
+              const allowed = origin === dashboard || (enabled && origin === local);
+              for (const method of ['OPTIONS', 'GET']) {
+                const headers = { origin };
+                if (method === 'OPTIONS') Object.assign(headers, {
+                  'Access-Control-Request-Method': 'GET', 'Access-Control-Request-Headers': 'authorization',
+                });
+                const response = await fetch(base + '/api/bharat-connect/health', { method, headers });
+                assert.equal(response.status, allowed ? (method === 'OPTIONS' ? 204 : 401) : 403);
+                assert.equal(response.headers.get('access-control-allow-origin'), allowed ? origin : null);
+                assert.match(response.headers.get('vary'), /Origin/);
+                if (allowed && method === 'OPTIONS') {
+                  assert.match(response.headers.get('access-control-allow-headers'), /Authorization/);
+                  assert.match(response.headers.get('access-control-allow-methods'), /GET/);
+                }
+              }
+            }
+          }
+        }
         assert.ok(!imports.some(name => name.includes('backgroundWorker')));
         assert.equal(jobs.length, 8);
         console.log('BOOT_OK');
@@ -58,7 +86,7 @@ function boot(mode) {
   require('./server');
 }
 
-for (const mode of ['absent', 'missing credentials', 'route failure', 'cron failure']) {
+for (const mode of ['absent', 'missing credentials', 'route failure', 'cron failure', 'cors']) {
   test('isolated RMS production startup: ' + mode, () => {
     const result = spawnSync(process.execPath, ['-e', '(' + boot + ')(' + JSON.stringify(mode) + ')'], {
       cwd: require('node:path').join(__dirname, '..'), timeout: 15000, encoding: 'utf8',

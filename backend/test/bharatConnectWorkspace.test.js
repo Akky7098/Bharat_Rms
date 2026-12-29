@@ -289,7 +289,7 @@ test('production CORS preflight allows RMS dashboard origin and bearer header on
   function preflight(origin, path) {
     const req = { method: 'OPTIONS', path, headers: { origin, 'access-control-request-headers': 'authorization' } };
     const headers = {};
-    const res = { header: (key, value) => { headers[key] = value; }, sendStatus() {}, end() {},
+    const res = { header: (key, value) => { headers[key] = value; }, vary() {}, sendStatus() {}, end() {},
       getHeader: key => headers[key], setHeader: (key, value) => { headers[key] = value; } };
     handlers[0](req, res, () => handlers[1](req, res, assert.fail));
     return headers;

@@ -166,19 +166,29 @@ app.use((req, res, next) => {
 
 const generalCors = cors();
 const connectCors = cors({
-  origin(origin, done) {
-    try {
-      const { redirectUri } = require("./services/bharatConnect/config").getGoogleConfig();
-      done(null, new URL(redirectUri).origin);
-    } catch {
-      done(null, false);
-    }
-  },
+  origin: true, // Only reached after exact origin validation below.
   allowedHeaders: ["Content-Type", "Authorization"],
 });
-app.use((req, res, next) =>
-  (isConnectRequest(req) ? connectCors : generalCors)(req, res, next)
-);
+app.use((req, res, next) => {
+  if (!isConnectRequest(req)) return generalCors(req, res, next);
+
+  res.vary("Origin");
+  const origin = req.headers.origin;
+  if (origin === undefined) return next();
+
+  let dashboard;
+  try {
+    const { redirectUri } = require("./services/bharatConnect/config").getGoogleConfig();
+    dashboard = new URL(redirectUri).origin;
+  } catch {
+    return res.sendStatus(503);
+  }
+
+  const local = process.env.CORS_ALLOW_LOCALHOST === "true" &&
+    origin === "http://localhost:3000";
+  if (origin !== dashboard && !local) return res.sendStatus(403);
+  return connectCors(req, res, next);
+});
 
 
 /* =========================================================
