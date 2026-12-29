@@ -99,18 +99,10 @@ const forceLogout = () => {
    RESPONSE INTERCEPTOR
 ========================================================= */
 
-axios.interceptors.response.use(
-  (response) => {
-    return response;
-  },
-
-  (error) => {
-    const status =
-      error?.response?.status;
-
+export function handleRmsAuthFailure(status, data) {
     const code =
       String(
-        error?.response?.data
+        data
           ?.code || ""
       )
         .trim()
@@ -118,7 +110,7 @@ axios.interceptors.response.use(
 
     const message =
       String(
-        error?.response?.data
+        data
           ?.message || ""
       )
         .trim()
@@ -194,20 +186,15 @@ axios.interceptors.response.use(
       sessionStorage.setItem("authNotice", "Your account is inactive. Please contact your RMS administrator.");
     }
 
-    if (
-      isInactiveSession ||
-      isAuthFailure ||
-      isLegacyExpired403
-    ) {
-      forceLogout();
-    }
+  if (isInactiveSession || isAuthFailure || isLegacyExpired403) {
+    forceLogout();
+  }
+}
 
-    /*
-     * Keep rejecting so existing service/component error
-     * handling continues behaving normally.
-     */
-    return Promise.reject(
-      error
-    );
+axios.interceptors.response.use(
+  response => response,
+  error => {
+    handleRmsAuthFailure(error?.response?.status, error?.response?.data);
+    return Promise.reject(error);
   }
 );
