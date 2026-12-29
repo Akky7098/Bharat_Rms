@@ -17,7 +17,8 @@ import {
   PanelLeftOpen,
   LayoutDashboard, CalendarCheck2, ClipboardList, ShoppingBag, Truck,
   ChartNoAxesCombined, PackageSearch, Timer, Wallet, PhoneCall,
-  FolderOpen, FileBadge2, ListTodo, Headset, Files, ChevronRight,
+    FolderOpen, FileBadge2, ListTodo, Headset, Files, ChevronRight,
+  MessageSquare,
 
 } from "lucide-react";
 
@@ -61,8 +62,29 @@ import {
 import "./ModulePremium.css";
 import "./DesktopModuleHeaders.css";
 
+// Load the module and its styles only when opened.
+const BharatConnectPage =
+  process.env.NODE_ENV === "development" ||
+  process.env.REACT_APP_BHARAT_CONNECT_ENABLED === "true"
+    ? React.lazy(() => import("./bharatConnect/BharatConnectPage"))
+    : null;
+
+class ConnectBoundary extends React.Component {
+  state = { failed: false };
+
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+
+  render() {
+    return this.state.failed
+      ? <p role="alert">Bharat Connect is unavailable. Refresh to retry or select another module.</p>
+      : this.props.children;
+  }
+}
+
 const launcherIcons = {
-  dashboard: LayoutDashboard, attendance: CalendarCheck2, sheet: ClipboardList,
+  dashboard: LayoutDashboard,  bharatConnect: MessageSquare,attendance: CalendarCheck2, sheet: ClipboardList,
   salesOrder: ShoppingBag, dispatch: Truck, managementAnalysis: ChartNoAxesCombined,
   orderTracking: PackageSearch, timesheet: Timer, receivables: Wallet,
   coldCall: PhoneCall, documents: FolderOpen, mtc: FileBadge2,
@@ -111,8 +133,32 @@ const isSuperAdmin =
    INITIAL ACTIVE MODULE
 ========================================================= */
 
-  const getInitialActive =
+ const getInitialActive =
   useCallback(() => {
+
+    /* =====================================================
+       BHARAT CONNECT GOOGLE OAUTH CALLBACK
+    ===================================================== */
+
+    const oauthQuery = new URLSearchParams(
+      window.location.search
+    );
+
+    const isBharatConnectOAuthCallback =
+      oauthQuery.has("state") &&
+      (
+        oauthQuery.has("code") ||
+        oauthQuery.has("error")
+      );
+
+    if (BharatConnectPage && isBharatConnectOAuthCallback) {
+      return "bharatConnect";
+    }
+
+    /* =====================================================
+       EXISTING MODULE NAVIGATION
+    ===================================================== */
+
     const rawHash =
       window.location.hash.replace(
         "#",
@@ -138,6 +184,11 @@ const isSuperAdmin =
       ) {
         return "dashboardHome";
       }
+
+      if (BharatConnectPage && hash === "bharat-connect") {
+        return "bharatConnect";
+      }
+
 
       if (
         hash ===
@@ -290,7 +341,7 @@ if (
      MENU
   ========================================================= */
 
-  const menuItems = [
+    const menuItems = [
     {
       key:
         "dashboard",
@@ -305,6 +356,20 @@ if (
         "Business overview",
     },
 
+    ...(BharatConnectPage ? [{
+      key:
+        "bharatConnect",
+
+      label:
+        "Bharat Connect",
+
+      icon:
+        "💬",
+
+      desc:
+        "Customer communication & sales intelligence",
+    }] : []),
+
     {
       key:
         "attendance",
@@ -318,7 +383,6 @@ if (
       desc:
         "Check-in & records",
     },
-
     {
       key:
         "sheet",
@@ -545,6 +609,9 @@ if (
         dashboardHome:
           "dashboard-home",
 
+           bharatConnect:
+          "bharat-connect",
+
         attendance:
           "attendance",
 
@@ -586,13 +653,43 @@ if (
         pdfGenerator: "pdf-generator",
       };
 
-      const targetHash =
-        hashMap[
-          active
-        ] ||
-        "dashboard";
+     const targetHash =
+  hashMap[active] || "dashboard";
 
-      syncModuleHistory(targetHash);
+/* =========================================================
+   BHARAT CONNECT OAUTH CALLBACK
+
+   Preserve Google authorization code and state until
+   BharatConnectOAuth completes the backend request.
+========================================================= */
+
+const oauthQuery = new URLSearchParams(
+  window.location.search
+);
+
+const isBharatConnectOAuthCallback =
+  active === "bharatConnect" &&
+  oauthQuery.has("state") &&
+  (
+    oauthQuery.has("code") ||
+    oauthQuery.has("error")
+  );
+
+if (BharatConnectPage && isBharatConnectOAuthCallback) {
+  const callbackUrl = new URL(
+    window.location.href
+  );
+
+  callbackUrl.hash = "bharat-connect";
+
+  window.history.replaceState(
+    window.history.state,
+    "",
+    callbackUrl.toString()
+  );
+} else {
+  syncModuleHistory(targetHash);
+}
 
       localStorage.setItem(
         "activeModule",
@@ -631,6 +728,8 @@ if (
     moduleKey,
     filters = {}
   ) => {
+
+    if (moduleKey === "bharatConnect" && !BharatConnectPage) return;
 
     if (
       moduleKey ===
@@ -1409,6 +1508,18 @@ if (
                 />
               </div>
             </div>
+          )}
+
+                    {/* =================================================
+              BHARAT CONNECT
+          ================================================= */}
+
+          {BharatConnectPage && active === "bharatConnect" && (
+            <ConnectBoundary>
+              <React.Suspense fallback={<p>Loading Bharat Connect…</p>}>
+                <BharatConnectPage user={user} goDashboardHome={goDashboardModules} />
+              </React.Suspense>
+            </ConnectBoundary>
           )}
 
           {/* =================================================
