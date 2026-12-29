@@ -63,11 +63,7 @@ import "./ModulePremium.css";
 import "./DesktopModuleHeaders.css";
 
 // Load the module and its styles only when opened.
-const BharatConnectPage =
-  process.env.NODE_ENV === "development" ||
-  process.env.REACT_APP_BHARAT_CONNECT_ENABLED === "true"
-    ? React.lazy(() => import("./bharatConnect/BharatConnectPage"))
-    : null;
+const BharatConnectPage = React.lazy(() => import("./bharatConnect/BharatConnectPage"));
 
 class ConnectBoundary extends React.Component {
   state = { failed: false };
@@ -151,7 +147,7 @@ const isSuperAdmin =
         oauthQuery.has("error")
       );
 
-    if (BharatConnectPage && isBharatConnectOAuthCallback) {
+    if (isBharatConnectOAuthCallback) {
       return "bharatConnect";
     }
 
@@ -185,7 +181,7 @@ const isSuperAdmin =
         return "dashboardHome";
       }
 
-      if (BharatConnectPage && hash === "bharat-connect") {
+      if (hash === "bharat-connect") {
         return "bharatConnect";
       }
 
@@ -356,7 +352,7 @@ if (
         "Business overview",
     },
 
-    ...(BharatConnectPage ? [{
+    {
       key:
         "bharatConnect",
 
@@ -368,7 +364,7 @@ if (
 
       desc:
         "Customer communication & sales intelligence",
-    }] : []),
+    },
 
     {
       key:
@@ -675,7 +671,7 @@ const isBharatConnectOAuthCallback =
     oauthQuery.has("error")
   );
 
-if (BharatConnectPage && isBharatConnectOAuthCallback) {
+if (isBharatConnectOAuthCallback) {
   const callbackUrl = new URL(
     window.location.href
   );
@@ -728,8 +724,6 @@ if (BharatConnectPage && isBharatConnectOAuthCallback) {
     moduleKey,
     filters = {}
   ) => {
-
-    if (moduleKey === "bharatConnect" && !BharatConnectPage) return;
 
     if (
       moduleKey ===
@@ -1514,7 +1508,7 @@ if (BharatConnectPage && isBharatConnectOAuthCallback) {
               BHARAT CONNECT
           ================================================= */}
 
-          {BharatConnectPage && active === "bharatConnect" && (
+          {active === "bharatConnect" && (
             <ConnectBoundary>
               <React.Suspense fallback={<p>Loading Bharat Connect…</p>}>
                 <BharatConnectPage user={user} goDashboardHome={goDashboardModules} />
