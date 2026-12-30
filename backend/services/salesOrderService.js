@@ -8,6 +8,9 @@ const mongoose = require("mongoose");
 const finalApprovalService = require("./finalApprovalService");
 const crypto = require("crypto");
 const Enquiry = require("../model/enquiryModel");
+const {
+  buildCompanyNameSearchFilter,
+} = require("../util/companyNameSearch");
 
 let notificationService = null;
 
@@ -1156,9 +1159,22 @@ const getAllSalesOrders = async (query, user) => {
 
     if (customerType) filter.customerType = customerType;
 
-    if (companyName) {
-      filter.companyName = { $regex: companyName, $options: "i" };
-    }
+   if (companyName) {
+  const companySearchScope = {
+    isActive: { $ne: false },
+  };
+
+  // Preserve existing salesperson access restrictions.
+  if (filter.salesPersonId) {
+    companySearchScope.salesPersonId = filter.salesPersonId;
+  }
+
+  filter.companyName = await buildCompanyNameSearchFilter({
+    model: SalesOrder,
+    searchValue: companyName,
+    scope: companySearchScope,
+  });
+}
 
     if (poNumber) {
       filter.poNumber = { $regex: poNumber, $options: "i" };
