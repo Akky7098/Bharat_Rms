@@ -1863,7 +1863,7 @@ const approveSalesOrderByManager = async (salesOrderId, loggedInManager) => {
   }
 
   if (
-    !["pending_admin_review", "pending_manager_approval", "rejected_by_admin"].includes(
+    !["pending_admin_review", "pending_manager_approval", "rejected_by_admin", "rejected_by_manager"].includes(
       salesOrder.approvalStatus
     )
   ) {

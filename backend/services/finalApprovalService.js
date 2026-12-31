@@ -228,7 +228,7 @@ const finalApproveSalesOrder = async (
   ["pending_admin_review", "rejected_by_admin"].includes(salesOrder.approvalStatus);
 
 if (
-  !["pending_admin_review", "pending_manager_approval", "rejected_by_admin"].includes(
+  !["pending_admin_review", "pending_manager_approval", "rejected_by_admin", "rejected_by_manager"].includes(
     salesOrder.approvalStatus
   )
 ) {

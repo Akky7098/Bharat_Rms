@@ -1,3 +1,4 @@
+const { buildCompanyNameSearchFilter } = require("../util/companyNameSearch");
 const mongoose = require("mongoose");
 const Enquiry = require("../model/enquiryModel");
 const productGrades = require("../constants/productGrades");
@@ -872,20 +873,12 @@ const getAllEnquiries = async (query, user) => {
     baseFilter.enquiryDate.$lte = getEndOfMonth();
   }
 
-  const searchText = String(search || companyName || "").trim();
-  if (companyName && search) baseFilter.companyName = new RegExp(escapeRegex(String(companyName).trim()), "i");
-
+  if (companyName) baseFilter.companyName = await buildCompanyNameSearchFilter({ model: Enquiry, searchValue: companyName, scope: baseFilter });
+  const searchText = String(search || "").trim();
   if (searchText) {
-    const regex = new RegExp(escapeRegex(searchText), "i");
-
-    baseFilter.$or = [
-  { companyName: regex },
-  { customerName: regex },
-  { customerContactNo: regex },
-  { customerEmailId: regex },
-  { enquiryNumber: regex },
-  { grade: regex },
-];
+    const regex = new RegExp(escapeRegex(searchText.slice(0, 200)), "i");
+    const companyMatch = await buildCompanyNameSearchFilter({ model: Enquiry, searchValue: searchText, scope: baseFilter });
+    baseFilter.$or = [{ companyName: companyMatch }, ...["customerName", "customerContactNo", "customerEmailId", "enquiryNumber", "grade"].map(field => ({ [field]: regex }))];
   }
 
   const finalFilter = { ...baseFilter };

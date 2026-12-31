@@ -285,6 +285,9 @@ const rejectSalesOrderByAdmin = async (req, res) => {
 // ===============================
 const approveSalesOrderByManager = async (req, res) => {
   try {
+    if (req.user.role !== "super_admin") {
+      return res.status(403).json({ success: false, message: "Only super admin can finally approve sales orders" });
+    }
     const salesOrder =
       await salesOrderService.approveSalesOrderByManager(
         req.params.id,

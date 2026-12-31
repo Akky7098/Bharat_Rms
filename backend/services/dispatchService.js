@@ -1,3 +1,4 @@
+const { buildCompanyNameSearchFilter } = require("../util/companyNameSearch");
 const mongoose = require("mongoose");
 const fs = require("fs");
 const path = require("path");
@@ -1797,18 +1798,11 @@ const getAllDispatches = async (query, user) => {
       );
   }
 
+  if (companyName) commonMatch.companyName = await buildCompanyNameSearchFilter({ model: Dispatch, searchValue: companyName, scope: commonMatch });
   if (typeof search === "string" && search.trim()) {
     const pattern = { $regex: escapeRegex(search.trim().slice(0, 200)), $options: "i" };
-    commonMatch.$and = [...(commonMatch.$and || []), { $or: ["companyName", "invoiceNumber", "contactPersonName", "contactPersonNumber", "lrNumber", "poNumber"].map(field => ({ [field]: pattern })) }];
-  }
-
-  if (companyName) {
-    commonMatch.companyName = {
-      $regex: escapeRegex(
-        String(companyName).trim()
-      ),
-      $options: "i",
-    };
+    const companyMatch = await buildCompanyNameSearchFilter({ model: Dispatch, searchValue: search, scope: commonMatch });
+    commonMatch.$and = [...(commonMatch.$and || []), { $or: [{ companyName: companyMatch }, ...["invoiceNumber", "contactPersonName", "contactPersonNumber", "lrNumber", "poNumber"].map(field => ({ [field]: pattern }))] }];
   }
 
   if (invoiceNumber) {

@@ -27,11 +27,11 @@ test('mill/date/search filters combine and escape search text', async () => {
   salesFilters = [];
   const result = await service.getAllOrderTrackings({ mill: 'Custom mill', fromDate: '2026-10-01', toDate: '2026-10-31', search: 'PO[52] Renu' }, {});
   assert.deepEqual(trackingFilter.salesOrderId, { $in: ['s1'] });
-  assert.equal(trackingFilter.$and.length, 3);
+  assert.equal(trackingFilter.$and.length, 2);
   const date = trackingFilter.$and[0].$or[0].approvedAt;
   assert.equal(date.$gte.toISOString(), '2026-09-30T18:30:00.000Z');
   assert.equal(date.$lte.toISOString(), '2026-10-31T18:29:59.999Z');
-  const regex = trackingFilter.$and[1].$or[0].trackingNumber;
+  const regex = trackingFilter.$and[1].$or[1].$and[0].$or[0].trackingNumber;
   assert.ok(regex.test('PO[52]'));
   assert.ok(!regex.test('PO5'));
   assert.deepEqual(result.mills, ['Custom mill', 'Kesari']);

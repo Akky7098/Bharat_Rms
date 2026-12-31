@@ -1,3 +1,4 @@
+const { buildCompanyNameSearchFilter } = require("../util/companyNameSearch");
 const { trackingGradePattern, categoryPattern, categoriesForMaterial, buildGradeCatalog, catalog } = require("../util/orderTrackingGrade");
 const mongoose = require("mongoose");
 
@@ -2532,7 +2533,8 @@ const getAllOrderTrackings =
     }
 
     if (search && String(search).trim()) {
-      // Match each word across searchable fields, treating user input as text.
+      const companyMatch = await buildCompanyNameSearchFilter({ model: OrderTracking, searchValue: search, scope: filter });
+      const tokenClauses = [];
       const tokens = String(search).trim().split(/\s+/).slice(0, 12);
       const fields = ["trackingNumber", "salesOrderNo", "poNumber", "companyName", "processType", "supplyCondition", "currentStatusLabel", "material.grade", "material.size", "material.description", "contactPersonName", "contactPersonNumber", "contactPersonEmail", "companyAddress", "transporter.transporterName"];
       for (const token of tokens) {
@@ -2540,9 +2542,10 @@ const getAllOrderTrackings =
         const relatedOrders = await SalesOrder.find({ $or: [
           { salesPersonName: regex }, { steelMill: regex }, { otherSteelMill: regex },
         ] }).select("_id").lean();
-        clauses.push({ $or: [...fields.map(field => ({ [field]: regex })),
+        tokenClauses.push({ $or: [...fields.map(field => ({ [field]: regex })),
           { salesOrderId: { $in: relatedOrders.map(order => order._id) } }] });
       }
+      clauses.push({ $or: [{ companyName: companyMatch }, { $and: tokenClauses }] });
     }
     if (clauses.length) filter.$and = clauses;
 

@@ -85,3 +85,17 @@ test('sales order grades filter rows, counts and summaries using tracking aliase
     assert.ok(result.grades.includes('EN19'));
   }
 });
+
+test('MD can approve own held order without resubmission and retains hold history', async () => {
+  fixture('rejected_by_manager');
+  order.managerApproval = { rejectionComment: 'Await payment' };
+  const result = await service.approveSalesOrderByManager('order-id', md);
+  assert.equal(result.approvalStatus, 'approved');
+  assert.equal(result.isEditableBySalesPerson, false);
+  assert.equal(result.managerApproval.rejectionComment, 'Await payment');
+});
+test('salesperson can still edit and resubmit an MD-held order', async () => {
+  fixture('rejected_by_manager');
+  const result = await service.updateSalesOrder('order-id', {poNumber:'REVISED'}, {_id:'sales-id',name:'Salesperson'});
+  assert.equal(result.approvalStatus, 'pending_admin_review');
+});
