@@ -1076,30 +1076,12 @@ const sendMorningAttendanceDigest =
     const data =
       await getTodayData();
 
-    /*
-     * WhatsApp failure will NOT stop email.
-     */
+    // Attendance snapshots are sent through WhatsApp only.
     await sendWhatsAppText(
       buildMorningWhatsAppMessage(
         data
       )
     );
-
-    await sendEmailReport({
-      title:
-        "Morning Attendance Snapshot",
-
-      subtitle:
-        `${formatDate(
-          data.date
-        )} · 10:15 AM`,
-
-      rows:
-        data.rows,
-
-      type:
-        "Morning",
-    });
 
     return {
       checked:
@@ -1125,9 +1107,7 @@ const sendEveningAttendanceDigest =
       data.rows.length
     );
 
-    /*
-     * WhatsApp failure will NOT stop email.
-     */
+    // Attendance snapshots are sent through WhatsApp only.
     await sendWhatsAppText(
       buildEveningWhatsAppMessage(
         data
@@ -1136,26 +1116,6 @@ const sendEveningAttendanceDigest =
 
     console.log(
       "Evening WhatsApp step completed"
-    );
-
-    await sendEmailReport({
-      title:
-        "Evening Attendance Closing Summary",
-
-      subtitle:
-        `${formatDate(
-          data.date
-        )} · 7:00 PM`,
-
-      rows:
-        data.rows,
-
-      type:
-        "Evening",
-    });
-
-    console.log(
-      "Evening email sent"
     );
 
     return {
